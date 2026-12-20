@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { playTone, resetAudioState } from '../audio'
 import { COPY } from '../copy'
-import { GOLDEN, rewindIndex } from '../golden'
+import { GOLDEN, rewindIndex, type GoldenStep } from '../golden'
 import { midiToNoteLabel } from '../pitchDetector'
 import type { Language } from '../types'
 import { useMicrophone } from '../useMicrophone'
 import { SongRoll } from './SongRoll'
+import { initialScore, saveScore, scoreNote, type Score } from '../challenge'
 
 const hands = ['both', 'left', 'right'] as const
 type Hand = typeof hands[number]
+
+function sound(step: GoldenStep, speed: number) {
+  void playTone(step.left ?? step.right!, step.duration / speed)
+}
 
 export function GoldenLesson({ language }: { language: Language }) {
   const copy = COPY[language]
@@ -19,7 +24,17 @@ export function GoldenLesson({ language }: { language: Language }) {
   const [miss, setMiss] = useState<number | null>(null)
   const [speed, setSpeed] = useState(1)
   const [playing, setPlaying] = useState(false)
+  const [challenge, setChallenge] = useState(false)
+  const [countdown, setCountdown] = useState<number | null>(null)
+  const [score, setScore] = useState(initialScore)
+  const [best, setBest] = useState(0)
+  const [hit, setHit] = useState<boolean | undefined>()
+  const judged = useRef<boolean | undefined>(undefined)
+  const running = countdown === 0
+  const busy = countdown !== null
+  const recordKey = `note-nest:golden:${part}:${hand}:${speed}`
   const [expanded, setExpanded] = useState(false)
+  const [thumbs, setThumbs] = useState(true)
   const panel = useRef<HTMLElement>(null)
   const steps = useMemo(() => {
     const phrase = part ? GOLDEN[part - 1] : GOLDEN.flat()
@@ -30,6 +45,13 @@ export function GoldenLesson({ language }: { language: Language }) {
   const again = index > 0 && target === (steps[index - 1].left ?? steps[index - 1].right)
 
   function onNote(midi: number) {
+    if (challenge) {
+      if (running && judged.current === undefined) {
+        judged.current = midi === target
+        setHit(judged.current)
+      }
+      return
+    }
     if (midi !== target) {
       setMiss(midi)
       return
@@ -41,16 +63,38 @@ export function GoldenLesson({ language }: { language: Language }) {
   const mic = useMicrophone({ complete, onNote })
   const listening = mic.status === 'listening'
   const pending = mic.status === 'requesting'
+  function finishAttempt(final: Score) {
+    setScore(final)
+    setBest(saveScore(recordKey, final))
+    setCountdown(null)
+    setIndex(steps.length)
+  }
+
   useEffect(() => {
-    if (!playing || complete) return
+    if (!countdown) return
+    const timer = window.setTimeout(() => setCountdown(countdown - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [countdown])
+
+  useEffect(() => {
+    if ((!playing && !running) || complete) return
     const next = steps[index + 1]
-    const delay = next ? next.time - steps[index].time : 900
+    const delay = next ? next.time - steps[index].time : steps[index].duration
     const timer = window.setTimeout(() => {
-      if (next) void playTone(next.left ?? next.right!)
+      if (running) {
+        const updated = scoreNote(score, judged.current === true)
+        judged.current = undefined
+        setHit(undefined)
+        if (!next) {
+          setScore(updated)
+          setBest(saveScore(recordKey, updated))
+          setCountdown(null)
+        } else setScore(updated)
+      } else if (next) sound(next, speed)
       setIndex(index + 1)
     }, delay / speed)
     return () => window.clearTimeout(timer)
-  }, [playing, complete, index, steps, speed])
+  }, [playing, running, complete, index, steps, speed, score, recordKey])
 
   useEffect(() => {
     function syncScreen() { setExpanded(document.fullscreenElement === panel.current) }
@@ -81,12 +125,16 @@ export function GoldenLesson({ language }: { language: Language }) {
       void resetAudioState()
     } else if (target !== undefined) {
       mic.reset()
-      void playTone(target)
+      sound(steps[index], speed)
     }
     setPlaying(!playing)
   }
 
   function restart() {
+    setScore(initialScore)
+    setCountdown(null)
+    setHit(undefined)
+    judged.current = undefined
     setPlaying(false)
     void resetAudioState()
     mic.reset()
@@ -99,12 +147,14 @@ export function GoldenLesson({ language }: { language: Language }) {
     denied: copy.microphoneDenied, unsupported: copy.microphoneUnsupported,
     error: copy.microphoneError, completed: labels.complete,
   }[mic.status]
+  const live = hit === undefined ? score : scoreNote(score, hit)
 
   return <section ref={panel} className={expanded ? 'page golden expanded' : 'page golden'}>
     <div className="golden-heading">
       <h1>Golden <small>HUNTR/X</small></h1>
       <div className="golden-tools">
-      <select aria-label={labels.section} value={part} onChange={event => {
+      <button className="secondary thumb-toggle" aria-pressed={thumbs} onClick={() => setThumbs(!thumbs)}>{labels.thumbs}</button>
+      <select disabled={busy} aria-label={labels.section} value={part} onChange={event => {
         restart()
         setPart(Number(event.target.value))
       }}>
@@ -115,8 +165,14 @@ export function GoldenLesson({ language }: { language: Language }) {
     </div>
     <div className="quiz-card golden-card">
       <div className="golden-heading">
+        <div className="language-toggle">
+          {[false, true].map(mode => <button key={String(mode)} disabled={busy} aria-pressed={challenge === mode}
+            className={challenge === mode ? 'selected' : ''} onClick={() => {
+              if (challenge !== mode) { restart(); setChallenge(mode) }
+            }}>{mode ? labels.challenge : labels.practice}</button>)}
+        </div>
         <div className="language-toggle" role="group" aria-label={labels.hands}>
-          {hands.map(value => <button key={value} aria-pressed={hand === value}
+          {hands.map(value => <button key={value} disabled={busy} aria-pressed={hand === value}
             className={hand === value ? 'selected' : ''} onClick={() => {
               if (value !== hand) { restart(); setHand(value) }
             }}>{labels[value]}</button>)}
@@ -124,28 +180,36 @@ export function GoldenLesson({ language }: { language: Language }) {
         <strong>{Math.min(index + 1, steps.length)} / {steps.length}</strong>
       </div>
       <progress aria-label={copy.progress} max={steps.length} value={index} />
-      {complete ? <div className="practice-complete" role="status">{playing ? labels.end : labels.complete}</div> : <>
-        <SongRoll steps={steps} index={index} language={language} onPlay={midi => {
+      {complete && challenge ? <div className="practice-complete challenge-result" role="status">
+        <h2>{labels.result}</h2>
+        <strong>{score.points} {labels.points}</strong>
+        <dl>{[[labels.hits, score.hits], [labels.misses, score.misses], [labels.longest, score.bestStreak], [labels.best, best]].map(([label, value]) =>
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </div> : complete ? <div className="practice-complete" role="status">{playing ? labels.end : labels.complete}</div> : <>
+        <SongRoll steps={steps} index={index} language={language} playing={playing || running} speed={speed} hit={hit} thumbs={thumbs} onPlay={midi => {
           setPlaying(false)
           // Avoid counting the speaker output as a second piano attack.
-          if (!listening && !pending) void playTone(midi)
+          if (!listening && !pending) void playTone(midi, midi === target ? steps[index].duration / speed : undefined)
           onNote(midi)
         }} />
         <p role="status" className="golden-feedback">
-          {playing ? labels.demo : !listening && mic.status !== 'idle' ? status :
+          {running ? <strong className="live-score" data-hit={hit}>{hit === true ? '✓ ' : hit === false ? '× ' : ''}{live.points} {labels.points} · {live.streak} {labels.streak}</strong> :
+            countdown ? `${labels.ready} · ${countdown}` :
+            playing ? labels.demo : !listening && mic.status !== 'idle' ? status :
+            challenge ? labels.rules :
             miss !== null ? `${midiToNoteLabel(miss)} · ${labels.retry}` : again ? labels.again : status}
         </p>
       </>}
       <div className="practice-actions">
-        <button className="secondary" disabled={index === 0} aria-label={labels.back} onClick={() => {
+        {!challenge && <button className="secondary" disabled={index === 0} aria-label={labels.back} onClick={() => {
           const back = rewindIndex(steps, index)
           if (complete) mic.reset()
           setMiss(null)
           setIndex(back)
-          if (playing) void playTone(steps[back].left ?? steps[back].right!)
-        }}>↶ 5 s</button>
-        {!complete && <>
-          <button className="secondary" onClick={togglePlayback}>{playing ? labels.pause : labels.listen}</button>
+          if (playing) sound(steps[back], speed)
+        }}>↶ 5 s</button>}
+        {!complete && !busy && <>
+          {!challenge && <button className="secondary" onClick={togglePlayback}>{playing ? labels.pause : labels.listen}</button>}
           <label className="golden-speed">
             <span>{labels.speed} <b>{Math.round(speed * 100)}%</b></span>
             <input type="range" min="0.5" max="1.25" step="0.05" value={speed}
@@ -153,16 +217,23 @@ export function GoldenLesson({ language }: { language: Language }) {
               onChange={event => setSpeed(Number(event.target.value))} />
           </label>
         </>}
-        {!complete && <button className="primary" onClick={() => {
+        {!complete && !busy && <button className={challenge ? 'secondary' : 'primary'} onClick={() => {
           setPlaying(false)
           void resetAudioState()
           setMiss(null)
           if (listening || pending) mic.stop()
           else void mic.start()
         }}>{listening || pending ? copy.microphoneStop : copy.microphoneButton}</button>}
-        <button className="secondary" onClick={restart}>{labels.restart}</button>
+        {challenge && !complete && !busy && <button className="primary" disabled={pending} onClick={() => {
+          void resetAudioState()
+          setCountdown(3)
+        }}>{labels.start}</button>}
+        {busy && <button className="secondary" onClick={() => {
+          finishAttempt(judged.current === undefined ? score : live)
+        }}>{labels.finish}</button>}
+        {(!challenge || complete) && <button className="secondary" onClick={restart}>{challenge ? labels.replay : labels.restart}</button>}
       </div>
     </div>
-    <p>{labels.guide} <a href="https://www.youtube.com/watch?v=o46zRIL4SRI" target="_blank" rel="noreferrer">{labels.source}</a></p>
+    <p>{labels.lengths} {labels.guide} <a href="https://www.youtube.com/watch?v=o46zRIL4SRI" target="_blank" rel="noreferrer">{labels.source}</a></p>
   </section>
 }

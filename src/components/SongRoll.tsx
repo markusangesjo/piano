@@ -1,14 +1,12 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { TICK_MS, type GoldenStep as Step } from '../golden'
 import { COPY } from '../copy'
 import type { Language } from '../types'
 import './SongRoll.css'
 
-type Step = { left?: number; right?: number; finger: number }
-
 const HANDS = ['left', 'right'] as const
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const MIDDLE_C = 60
-const VISIBLE_STEPS = 5
 
 const ROLL_COPY = {
   sv: { left: 'Vänster hand', right: 'Höger hand', now: 'Spela nu', keyboard: 'Pianoklaviatur', play: 'Spela', played: 'spelad' },
@@ -24,7 +22,7 @@ function isBlack(midi: number) {
 }
 
 function getKeys(steps: readonly Step[]) {
-  const notes = steps.flatMap(step => HANDS.flatMap(hand => step[hand] ?? []))
+  const notes = steps.flatMap(step => HANDS.flatMap(hand => step[hand] === undefined ? [] : [step[hand], step.thumbs[hand]]))
   const low = Math.min(MIDDLE_C, ...notes)
   const high = Math.max(MIDDLE_C, ...notes)
   const first = isBlack(low) ? low - 1 : low
@@ -43,22 +41,48 @@ function getKeys(steps: readonly Step[]) {
   }
 }
 
-export function SongRoll({ steps, index, language, onPlay, matched = [] }: {
+export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, thumbs }: {
   steps: readonly Step[]
   index: number
   language: Language
   onPlay: (midi: number) => void
-  matched?: number[]
+  playing: boolean
+  speed: number
+  hit?: boolean
+  thumbs: boolean
 }) {
+  const belt = useRef<HTMLDivElement>(null)
+  const previous = useRef({ steps, index, playing })
+  const current = steps[index]
+  // One moving layer keeps all the bars aligned. In practice the next onset
+  // is the stopping point. In timed modes it is the next clock boundary.
+  useLayoutEffect(() => {
+    const last = previous.current
+    previous.current = { steps, index, playing }
+    const node = belt.current
+    if (!node?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const advancing = !playing && !last.playing && last.steps === steps && last.index + 1 === index
+    if (!playing && !advancing) return
+    const interval = playing ? (steps[index + 1]?.time ?? current.time + current.duration) - current.time
+      : current.time - steps[index - 1].time
+    const distance = interval / TICK_MS
+    const offset = (ticks: number) => `translateY(calc(var(--tick) * ${ticks}))`
+    const animation = node.animate([
+      { transform: offset(playing ? 0 : -distance) },
+      { transform: offset(playing ? distance : 0) },
+    ], { duration: playing ? interval / speed : Math.min(interval / speed, 1250), fill: 'forwards' })
+    return () => animation.cancel()
+  }, [steps, index, current, speed, playing])
   const { keys, whiteCount } = useMemo(() => getKeys(steps), [steps])
   const copy = ROLL_COPY[language]
   const middleC = COPY[language].middleC
-  const current = steps[index]
   const keyPositions = new Map(keys.map(key => [key.midi, key.position]))
   const hands = HANDS.filter(hand => steps.some(step => step[hand] !== undefined))
+  const labels = COPY[language].golden
+  const shift = steps.slice(index + 1, index + 4).find(step => hands.some(hand => step.thumbs[hand] !== current.thumbs[hand]))
 
   return (
-    <div className="song-roll">
+    <div className="song-roll" data-hit={hit}>
       <div className="song-roll__cue" role="status" aria-atomic="true">
         {current && <strong>{copy.now}</strong>}
         {hands.map(hand => {
@@ -68,18 +92,19 @@ export function SongRoll({ steps, index, language, onPlay, matched = [] }: {
               {copy[hand]}
               {midi !== undefined && <b>{pitchName(midi)}</b>}
               {midi !== undefined && <span>{current.finger} · {COPY[language].golden.fingers[current.finger - 1]}</span>}
-              {midi !== undefined && matched.includes(midi) && <span className="song-roll__played">{copy.played}</span>}
+              {midi !== undefined && current.duration >= 3 * TICK_MS - 1 && <em>{COPY[language].golden.hold}</em>}
             </span>
           )
         })}
       </div>
       <div className="song-roll__instrument" data-dense={whiteCount > 11} style={{ '--white-count': whiteCount } as CSSProperties}>
         <div className="song-roll__track" aria-hidden="true">
-          {Array.from({ length: VISIBLE_STEPS }, (_, row) => {
-            const distance = VISIBLE_STEPS - 1 - row
-            const step = steps[index + distance]
+          <div className="song-roll__belt" ref={belt}>
+          {steps.slice(Math.max(0, index - 1), index + 16).map(step => {
+            const distance = (step.time - current.time) / TICK_MS
             return (
-              <div className="song-roll__row" data-current={distance === 0} key={index + '-' + distance}>
+              <div className="song-roll__row" data-current={distance === 0} key={step.time}
+                style={{ bottom: `calc(var(--tick) * ${distance})`, height: `calc(var(--tick) * ${step.duration / TICK_MS})` }}>
                 {hands.map(hand => {
                   const midi = step?.[hand]
                   if (midi === undefined) return null
@@ -90,7 +115,6 @@ export function SongRoll({ steps, index, language, onPlay, matched = [] }: {
                       className="song-roll__tile"
                       data-black={isBlack(midi)}
                       data-hand={unison ? 'both' : hand}
-                      data-matched={distance === 0 && matched.includes(midi)}
                       key={hand}
                       style={{ left: `clamp(11px, ${keyPositions.get(midi)}, 100% - 11px)` }}
                     >
@@ -101,12 +125,16 @@ export function SongRoll({ steps, index, language, onPlay, matched = [] }: {
               </div>
             )
           })}
+          </div>
         </div>
         <div className="song-roll__keys" role="group" aria-label={copy.keyboard}>
           {keys.map(key => {
             const left = current?.left === key.midi
             const right = current?.right === key.midi
             const hand = left && right ? 'both' : left ? 'left' : right ? 'right' : undefined
+            const anchor = thumbs && hands.find(side => current.thumbs[side] === key.midi)
+            const preview = thumbs && shift && hands.find(side => shift.thumbs[side] === key.midi)
+            const thumb = anchor || preview
             return (
               <button
                 type="button"
@@ -120,12 +148,25 @@ export function SongRoll({ steps, index, language, onPlay, matched = [] }: {
                 onClick={() => onPlay(key.midi)}
               >
                 {key.midi === MIDDLE_C && <span className="song-roll__middle" aria-hidden="true" />}
+                {thumb && <i aria-hidden="true" className="thumb-pin" data-hand={thumb}
+                  data-preview={!anchor}>{labels.initials[thumb]}</i>}
                 {hand && <b className="key-finger">{current.finger}</b>}
                 <span>{key.label}</span>
               </button>
             )
           })}
         </div>
+        {thumbs && <div className="thumb-guide">
+          {hands.map(hand => {
+            const midi = current.thumbs[hand]
+            const name = hand === 'left' ? labels.leftThumb : labels.rightThumb
+            return <span key={hand} data-hand={hand}>
+              <b>{name} · {pitchName(midi)}</b>
+            </span>
+          })}
+          {shift && <strong role="status">{labels.move} {hands.filter(hand => shift.thumbs[hand] !== current.thumbs[hand])
+            .map(hand => labels.initials[hand] + ' → ' + pitchName(shift.thumbs[hand])).join(' · ')}</strong>}
+        </div>}
       </div>
     </div>
   )

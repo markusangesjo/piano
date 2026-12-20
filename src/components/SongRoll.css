@@ -53,26 +53,25 @@
   background-size: var(--white-width) 100%;
 }
 
-.song-roll__row {
+.song-roll__track {
   position: relative;
-  height: clamp(24px, 4vw, 29px);
-  border-bottom: 1px solid var(--line-rule);
+  height: clamp(140px, 22vh, 215px);
+  overflow: hidden;
+  border-bottom: 3px solid var(--brand);
 }
-
-.song-roll__row[data-current="true"] {
-  background: color-mix(in srgb, var(--brand) 9%, transparent);
-  height: 33px;
-  border-bottom: 2px solid var(--brand);
-}
-
+.song-roll__belt { --tick: 19%; position: absolute; inset: 0; }
+.expanded .song-roll__belt { --tick: 10%; }
+.song-roll__row { position: absolute; inset-inline: 0; }
+.song-roll[data-hit="true"] .song-roll__track { border-color: var(--left-filled); }
+.song-roll__hand em { font-size: .8em; font-style: normal; color: var(--ink-muted); }
 .song-roll__tile {
   position: absolute;
-  top: 50%;
+  bottom: 2px;
   display: grid;
   place-items: center;
   width: min(41px, var(--white-width));
   height: calc(100% - 5px);
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   border-radius: 5px;
   color: var(--hand-fill);
   background: var(--hand-pale);
@@ -99,11 +98,7 @@
   .song-roll .song-roll__tile[data-black="true"] { font-size: 10px; box-shadow: inset 0 0 0 1px var(--key-dark); }
 }
 
-.song-roll__row[data-current="true"] .song-roll__tile[data-matched="true"] {
-  background: var(--hand-pale);
-  color: var(--hand-fill);
-  border: 1px solid currentColor;
-}
+
 
 .song-roll__keys {
   position: relative;
@@ -214,10 +209,7 @@
 .golden a { color: var(--brand-deep); }
 .golden .practice-actions { flex-direction: row; gap: 8px; }
 .golden .practice-actions button { padding-inline: 12px; width: auto; }
-@media (prefers-reduced-motion: no-preference) {
-  .song-roll__row { animation: roll-in .16s ease-out; }
-  @keyframes roll-in { from { transform: translateY(-10px); opacity: .4; } }
-}
+
 
 /* Leave the keyboard and listening controls together above Safari's toolbar. */
 @media (min-width: 840px) and (orientation: landscape) {
@@ -233,8 +225,6 @@
   .song-roll__cue { justify-content: center; font: 800 20px var(--font-display); }
   .song-roll__hand { gap: 12px; }
   .song-roll__hand b { padding-inline: 10px; }
-  .song-roll__row { height: clamp(24px, 4vh, 36px); }
-  .song-roll__row[data-current="true"] { height: 40px; }
   .song-roll__tile { font-size: 16px; }
   .song-roll__keys { height: clamp(106px, 17vh, 165px); }
   .song-roll__key { font-size: 15px; padding-bottom: 12px; }
@@ -324,9 +314,7 @@ main:has(.expanded) > :is(header, nav, footer), .golden.expanded > p { display: 
 .expanded .song-roll, .expanded .song-roll__instrument { display: flex; flex-direction: column; flex: 1; width: 100%; min-height: 0; border-radius: 0; }
 .expanded .song-roll__cue { flex: none; min-height: 56px; justify-content: center; align-items: center; margin: 0; }
 .expanded progress { position: absolute; top: 0; height: 4px; margin: 0; }
-.expanded .song-roll__track { flex: 1; display: grid; grid-template-rows: repeat(5, 1fr); min-height: 0; }
-.expanded .song-roll__row { height: auto; min-height: 0; }
-.expanded .song-roll__tile { max-height: 76px; }
+.expanded .song-roll__track { flex: 1;  min-height: 0; }
 .expanded .song-roll__keys { height: 30%; }
 .expanded .golden-feedback { margin: 5px auto; font-size: 14px; }
 .expanded .practice-actions { margin: 0; padding: 5px 8px 10px; }
@@ -351,4 +339,67 @@ main:has(.expanded) > :is(header, nav, footer), .golden.expanded > p { display: 
   .expanded .song-roll__tile small, .expanded .song-roll__key span { display: none; }
   .expanded .song-roll__key { padding-bottom: 2px; }
   .expanded .key-finger { font-size: 14px; width: 19px; }
+}
+
+.thumb-toggle[aria-pressed="true"] { background: var(--brand-tint); color: var(--brand-deep); border-color: var(--brand); }
+.thumb-toggle[aria-pressed="true"]::before { content: '✓ '; }
+.thumb-pin {
+  position: absolute;
+  bottom: 1px;
+  inset-inline: 5%;
+  background: var(--hand-fill);
+  color: white;
+  font: 900 12px var(--font-display);
+  border: 1px solid var(--hand-fill);
+  border-radius: 4px;
+  transition: background-color .18s;
+}
+.thumb-pin[data-preview="true"] { background: var(--hand-pale); color: var(--hand-fill); }
+.song-roll__key:has(.thumb-pin) { padding-bottom: 20px; }
+.song-roll__key[data-hand]:has(.thumb-pin) .thumb-pin { border-color: white; }
+.song-roll__key[data-hand]:has(.thumb-pin) > span { display: none; }
+.golden:not(.expanded) .song-roll__key[data-hand]:has(.thumb-pin) { padding-bottom: 20px; }
+.thumb-guide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  padding: 5px;
+  font: 800 14px var(--font-display);
+}
+.thumb-guide span { color: var(--hand-fill); }
+.expanded .thumb-guide { font-size: 17px; }
+@media (max-width: 839px), (max-height: 710px) {
+  .song-roll__key:has(.thumb-pin) > span { display: none; }
+  .song-roll__key[data-hand]:has(.thumb-pin) .key-finger { position: absolute; bottom: 2px; z-index: 1; }
+  .song-roll__key[data-hand] .thumb-pin { visibility: hidden; }
+}.challenge-result { width: min(94%, 520px); margin-inline: auto; }
+.challenge-result h2 { font: 800 20px var(--font-display); margin: 0 0 6px; }
+.challenge-result strong { font: 900 34px var(--font-display); }
+.challenge-result dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 0; }
+.challenge-result dt { font-size: 14px; }
+.challenge-result dd { margin: 0; font-size: 21px; }
+.live-score { font: 900 20px var(--font-display); font-variant-numeric: tabular-nums; }
+.live-score[data-hit=true] { color: var(--good); }
+.live-score[data-hit=false] { color: var(--oops); }
+.golden .practice-actions button:disabled { pointer-events: none; }
+@media (min-width: 840px) {
+  .golden:not(.expanded) .song-roll__track { height: clamp(122px, 18vh, 185px); }
+  .expanded .song-roll__cue { padding-right: 120px; }
+  .expanded .song-roll__tile { line-height: 1; }
+}
+@media (max-width: 999px) {
+  .expanded .golden-tools .thumb-toggle { display: none; }
+  .expanded .song-roll__cue { font-size: 15px; }
+}
+@media (max-width: 760px) {
+  .thumb-guide, .expanded .thumb-guide { font-size: 11px; gap: 2px 10px; }
+  .golden-tools { gap: 5px; }
+  .golden-tools .secondary { padding-inline: 7px; }
+  .golden .golden-heading select { min-width: 75px; }
+}
+@media (max-height: 510px) {
+  .expanded .song-roll__belt { --tick: 19%; }
+  .expanded .thumb-guide { height: 30px; font-size: 11px; }
 }

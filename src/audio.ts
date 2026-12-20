@@ -63,7 +63,7 @@ export async function resetAudioState() {
   await closingAudioContextPromise
 }
 
-export async function playTone(pitch: PianoKey | number) {
+export async function playTone(pitch: PianoKey | number, durationMs?: number) {
   try {
     const context = getAudioContext()
     if (!context) return
@@ -72,7 +72,8 @@ export async function playTone(pitch: PianoKey | number) {
     const frequency = typeof pitch === 'number' ? 440 * 2 ** ((pitch - 69) / 12) : getFrequency(pitch)
     if (!frequency) return
     const now = context.currentTime
-    const releaseAt = now + RELEASE_TIME
+    const holdUntil = now + (durationMs ? Math.max(PEAK_TIME, durationMs / 1000) : PEAK_TIME)
+    const releaseAt = durationMs ? holdUntil + 0.18 : now + RELEASE_TIME
     const voiceMix = context.createGain()
     const filter = context.createBiquadFilter()
 
@@ -84,6 +85,7 @@ export async function playTone(pitch: PianoKey | number) {
     voiceMix.gain.setValueAtTime(0.0001, now)
     voiceMix.gain.exponentialRampToValueAtTime(0.38, now + ATTACK_TIME)
     voiceMix.gain.exponentialRampToValueAtTime(0.22, now + PEAK_TIME)
+    if (durationMs) voiceMix.gain.exponentialRampToValueAtTime(0.09, holdUntil)
     voiceMix.gain.exponentialRampToValueAtTime(0.0001, releaseAt)
 
     ;[
