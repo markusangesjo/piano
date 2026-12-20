@@ -201,7 +201,8 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote }
         }
 
         activeAnalyser.getFloatTimeDomainData(buffer)
-        const minimumRms = debugMode ? 0.003 : 0.01
+        // Pick up softer playing in Golden while keeping the pitch stability check.
+        const minimumRms = debugMode ? 0.003 : usesNoteAttacks ? 0.005 : 0.01
         const detection = detectPitch(buffer, audioContext.sampleRate, minFrequency, maxFrequency, minimumRms, difference, cmndf)
 
         if (usesNoteAttacks && !debugMode) {

@@ -1,8 +1,8 @@
 .song-roll {
   --left-filled: #197359;
   --left-pale: #d7f0e5;
-  --right-filled: var(--brand-deep);
-  --right-pale: var(--brand-tint);
+  --right-filled: #ae175a;
+  --right-pale: #ffd2e6;
   max-width: 650px;
   margin-inline: auto;
 }
@@ -48,12 +48,9 @@
 }
 
 .song-roll__track {
-  background: var(--surface-staff);
-  background-image: linear-gradient(90deg, var(--line-rule) 1px, transparent 1px);
+  background: #000;
+  background-image: linear-gradient(90deg, #202027 1px, transparent 1px);
   background-size: var(--white-width) 100%;
-}
-
-.song-roll__track {
   position: relative;
   height: clamp(140px, 22vh, 215px);
   overflow: hidden;
@@ -79,9 +76,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+.song-roll__tile[data-hand="right"] {
+  background: #ff91c4;
+  color: #410c24;
+}
 .song-roll__row[data-current="true"] .song-roll__tile {
   background: var(--hand-fill);
   color: white;
+  outline: 1px solid var(--hand-pale);
+  outline-offset: -1px;
+}
+.song-roll__row[data-current="true"] .song-roll__tile[data-hand="right"] {
+  background: #ff559f;
+  color: #2b0315;
 }
 
 /* Match the narrower black key below while retaining the hand color. */

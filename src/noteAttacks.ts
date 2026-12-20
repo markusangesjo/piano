@@ -1,4 +1,4 @@
-const REATTACK_RATIO = 1.8
+const REATTACK_RATIO = 1.5
 const REATTACK_MS = 110
 const RELEASE_MS = 80
 

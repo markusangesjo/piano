@@ -46,7 +46,8 @@ export function GoldenLesson({ language }: { language: Language }) {
 
   function onNote(midi: number) {
     if (challenge) {
-      if (running && judged.current === undefined) {
+      // Let a correct note replace a stray reading within the same beat.
+      if (running && judged.current !== true) {
         judged.current = midi === target
         setHit(judged.current)
       }

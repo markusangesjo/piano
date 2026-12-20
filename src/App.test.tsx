@@ -33,8 +33,8 @@ describe('Note Nest lesson', () => {
    * Pass driveFrames to capture animation frames so a test can decide when the
    * detection loop runs; `frequency()` is re-read on every frame.
    */
-  const stubMicrophone = (options: { frequency?: () => number; driveFrames?: boolean } = {}) => {
-    const { frequency = () => 261.63, driveFrames = false } = options
+  const stubMicrophone = (options: { frequency?: () => number; driveFrames?: boolean; amplitude?: number } = {}) => {
+    const { frequency = () => 261.63, driveFrames = false, amplitude = 0.4 } = options
     let rafCallback: FrameRequestCallback | null = null
 
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
@@ -56,7 +56,7 @@ describe('Note Nest lesson', () => {
           smoothingTimeConstant: 0,
           getFloatTimeDomainData(data: Float32Array) {
             const heardFrequency = frequency()
-            for (let i = 0; i < data.length; i += 1) data[i] = Math.sin((2 * Math.PI * heardFrequency * i) / 44100) * 0.4
+            for (let i = 0; i < data.length; i += 1) data[i] = Math.sin((2 * Math.PI * heardFrequency * i) / 44100) * amplitude
           },
         }
       }
@@ -84,9 +84,9 @@ describe('Note Nest lesson', () => {
     return { runFrames, getUserMedia, trackStop }
   }
 
-  it('waits for Golden notes, ignores held repetitions and stops listening on exit', async () => {
+  it('hears soft Golden notes, ignores held repetitions and stops listening on exit', async () => {
     let hz = 392
-    const mic = stubMicrophone({ frequency: () => hz, driveFrames: true })
+    const mic = stubMicrophone({ frequency: () => hz, driveFrames: true, amplitude: 0.009 })
     render(<App />)
     fireEvent.click(screen.getByText('Låtar'))
     fireEvent.click(screen.getByText(/Golden ·/))
@@ -149,6 +149,7 @@ describe('Note Nest lesson', () => {
     fireEvent.click(screen.getByText('Utmaning'))
     fireEvent.click(screen.getByText('Starta utmaning'))
     for (let i = 0; i < 3; i++) act(() => vi.advanceTimersByTime(1000))
+    fireEvent.click(screen.getByLabelText('Spela G4'))
     fireEvent.click(screen.getByLabelText('Spela A4'))
     fireEvent.click(screen.getByLabelText('Spela A4'))
     act(() => vi.advanceTimersByTime(250))

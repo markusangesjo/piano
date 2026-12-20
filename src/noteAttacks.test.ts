@@ -38,7 +38,7 @@ describe('note attacks', () => {
     expect(detect(60, 0.08, 100)).toBeNull()
     expect(detect(60, 0.035, 160)).toBeNull()
     expect(detect(60, 0.04, 180)).toBeNull()
-    expect(detect(60, 0.09, 200)).toBe(60)
+    expect(detect(60, 0.055, 200)).toBe(60)
     expect(detect(60, 0.15, 216)).toBeNull()
   })
 })
