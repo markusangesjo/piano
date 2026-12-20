@@ -33,7 +33,7 @@ describe('Note Nest lesson', () => {
    * Pass driveFrames to capture animation frames so a test can decide when the
    * detection loop runs; `frequency()` is re-read on every frame.
    */
-  const stubMicrophone = (options: { frequency?: () => number; driveFrames?: boolean; amplitude?: number } = {}) => {
+  const stubMicrophone = (options: { frequency?: () => number; driveFrames?: boolean; amplitude?: number; chord?: number[] } = {}) => {
     const { frequency = () => 261.63, driveFrames = false, amplitude = 0.4 } = options
     let rafCallback: FrameRequestCallback | null = null
 
@@ -55,6 +55,13 @@ describe('Note Nest lesson', () => {
           fftSize: 2048,
           smoothingTimeConstant: 0,
           getFloatTimeDomainData(data: Float32Array) {
+            if (options.chord) {
+              data.fill(0)
+              for (const hz of options.chord) {
+                for (let i = 0; i < data.length; i++) data[i] += 0.1 * Math.sin(2 * Math.PI * hz * i / 44100)
+              }
+              return
+            }
             const heardFrequency = frequency()
             for (let i = 0; i < data.length; i += 1) data[i] = Math.sin((2 * Math.PI * heardFrequency * i) / 44100) * amplitude
           },
@@ -72,12 +79,14 @@ describe('Note Nest lesson', () => {
     const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [{ stop: trackStop }] })
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
 
-    const runFrames = (count: number) => {
+    let time = 0
+    const runFrames = (count: number, interval = 0) => {
       for (let i = 0; i < count; i += 1) {
         const callback = rafCallback
         if (!callback) break
         rafCallback = null
-        callback(0)
+        time += interval
+        callback(time)
       }
     }
 
@@ -143,6 +152,41 @@ describe('Note Nest lesson', () => {
     await screen.findByText('Stoppa mikrofon')
     act(() => mic.runFrames(4))
     expect(screen.getByText('2 / 195')).toBeInTheDocument()
+  })
+
+  it('waits for the missing chord tone and processes the next chord through the microphone', async () => {
+    const chord = [130.81, 261.63, 392]
+    const mic = stubMicrophone({ chord, driveFrames: true })
+    render(<App />)
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Golden ·/))
+    fireEvent.click(screen.getByText('Ackord'))
+    fireEvent.click(screen.getByText('Starta mikrofon'))
+    await screen.findByText('Stoppa mikrofon')
+    act(() => mic.runFrames(4, 50))
+    expect(screen.getByText('1 / 4')).toBeInTheDocument()
+    chord.push(329.63)
+    act(() => mic.runFrames(2, 50))
+    expect(screen.getByText('2 / 4')).toBeInTheDocument()
+    chord.splice(0, 4, 196, 392, 493.88, 587.33)
+    act(() => mic.runFrames(6, 50))
+    expect(screen.getByText('3 / 4')).toBeInTheDocument()
+  })
+
+  it('collects each chord tone once and lets the learner switch hands', () => {
+    render(<App />)
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Golden ·/))
+    fireEvent.click(screen.getByText('Ackord'))
+    for (const key of ['C3', 'G4', 'G4', 'C4', 'D4']) {
+      fireEvent.click(screen.getByLabelText(new RegExp('^Spela ' + key)))
+    }
+    expect(screen.getByText('1 / 4')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Spela E4'))
+    expect(screen.getByText('2 / 4')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Vänster'))
+    for (const key of ['C3', 'G3', 'D3', 'E3']) fireEvent.click(screen.getByLabelText('Spela ' + key))
+    expect(screen.getByText(/alla fyra ackorden/)).toBeInTheDocument()
   })
 
   it('can finish one hand of a Golden section by touch and restart', () => {

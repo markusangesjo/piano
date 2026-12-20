@@ -6,15 +6,16 @@ import { midiToNoteLabel } from '../pitchDetector'
 import type { Language } from '../types'
 import { useMicrophone } from '../useMicrophone'
 import { SongRoll } from './SongRoll'
+import { chordExercise, notesFor } from '../chords'
 import { initialScore, saveScore, scoreNote, type Score } from '../challenge'
 
 const hands = ['both', 'left', 'right'] as const
 type Hand = typeof hands[number]
-const modes = ['practice', 'beginner', 'challenge'] as const
+const modes = ['practice', 'beginner', 'chords', 'challenge'] as const
 type Mode = typeof modes[number]
 
 function sound(step: GoldenStep, speed: number) {
-  void playTone(step.left ?? step.right!, step.duration / speed)
+  for (const note of notesFor(step)) void playTone(note.midi, step.duration / speed)
 }
 
 export function GoldenLesson({ language }: { language: Language }) {
@@ -30,6 +31,13 @@ export function GoldenLesson({ language }: { language: Language }) {
   const [mode, setMode] = useState<Mode>('practice')
   const beginner = mode === 'beginner'
   const challenge = mode === 'challenge'
+  const chords = mode === 'chords'
+  const collected = useRef(new Set<number>())
+  const [matched, setMatched] = useState<number[]>([])
+  function clearChord() {
+    collected.current.clear()
+    setMatched([])
+  }
   const [flow, setFlow] = useState<'ready' | 'moving' | 'waiting'>('ready')
   const speed = beginner ? beginnerSpeed : regularSpeed
   const [countdown, setCountdown] = useState<number | null>(null)
@@ -44,14 +52,26 @@ export function GoldenLesson({ language }: { language: Language }) {
   const [thumbs, setThumbs] = useState(true)
   const panel = useRef<HTMLElement>(null)
   const steps = useMemo(() => {
+    if (chords) return chordExercise(hand)
     const phrase = part ? GOLDEN[part - 1] : GOLDEN.flat()
     return phrase.filter(step => hand === 'both' || step[hand] !== undefined)
-  }, [part, hand])
+  }, [part, hand, chords])
+  const chord = steps[index]?.chord
+  const chordTargets = useMemo(() => chord?.notes.map(note => note.midi), [chord])
   const complete = index >= steps.length
   const target = steps[index]?.left ?? steps[index]?.right
   const again = index > 0 && target === (steps[index - 1].left ?? steps[index - 1].right)
 
   function onNote(midi: number, fromMic = false) {
+    if (chordTargets) {
+      if (!chordTargets.includes(midi) || collected.current.has(midi)) return
+      collected.current.add(midi)
+      if (collected.current.size === chordTargets.length) {
+        clearChord()
+        setIndex(index + 1)
+      } else setMatched([...collected.current])
+      return
+    }
     if (challenge) {
       // Let a correct note replace a stray reading within the same beat.
       if (running && judged.current !== true) {
@@ -80,7 +100,7 @@ export function GoldenLesson({ language }: { language: Language }) {
     setIndex(index + 1)
   }
 
-  const mic = useMicrophone({ complete, onNote: midi => onNote(midi, true) })
+  const mic = useMicrophone({ complete, onNote: midi => onNote(midi, true), chordTargets })
   const listening = mic.status === 'listening'
   const pending = mic.status === 'requesting'
   // Coast into the next cue, then wait indefinitely. Never skip the final note.
@@ -151,6 +171,7 @@ export function GoldenLesson({ language }: { language: Language }) {
   }
 
   function togglePlayback() {
+    clearChord()
     setFlow('ready')
     setMiss(null)
     if (playing) {
@@ -163,6 +184,7 @@ export function GoldenLesson({ language }: { language: Language }) {
   }
 
   function restart() {
+    clearChord()
     setFlow('ready')
     setScore(initialScore)
     setCountdown(null)
@@ -187,16 +209,16 @@ export function GoldenLesson({ language }: { language: Language }) {
       <h1>Golden <small>HUNTR/X</small></h1>
       <div className="golden-tools">
       <button className="secondary thumb-toggle" aria-pressed={thumbs} onClick={() => setThumbs(!thumbs)}>{labels.thumbs}</button>
-      <select disabled={busy} aria-label={labels.section} value={part} onChange={event => {
+      {!chords && <select disabled={busy} aria-label={labels.section} value={part} onChange={event => {
         restart()
         setPart(Number(event.target.value))
       }}>
         {labels.parts.map((name, i) => <option key={i} value={i}>{name}</option>)}
-      </select>
+      </select>}
       <button className="secondary" onClick={toggleScreen}>{expanded ? labels.shrink : labels.expand}</button>
       </div>
     </div>
-    <div className="quiz-card golden-card">
+    <div className="quiz-card golden-card" data-chords={chords}>
       <div className="golden-heading">
         <div className="language-toggle">
           {modes.map(value => <button key={value} disabled={busy} aria-pressed={mode === value}
@@ -218,17 +240,18 @@ export function GoldenLesson({ language }: { language: Language }) {
         <strong>{score.points} {labels.points}</strong>
         <dl>{[[labels.hits, score.hits], [labels.misses, score.misses], [labels.longest, score.bestStreak], [labels.best, best]].map(([label, value]) =>
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      </div> : complete ? <div className="practice-complete" role="status">{playing ? labels.end : beginner ? labels.beginnerDone : labels.complete}</div> : <>
-        <SongRoll steps={steps} index={index} language={language} playing={playing || running} graceMs={graceMs} speed={speed} hit={hit} thumbs={thumbs} onPlay={midi => {
+      </div> : complete ? <div className="practice-complete" role="status">{playing ? labels.end : chords ? labels.chordsDone : beginner ? labels.beginnerDone : labels.complete}</div> : <>
+        <SongRoll steps={steps} index={index} language={language} matched={matched} playing={playing || running} graceMs={graceMs} speed={speed} hit={hit} thumbs={thumbs} onPlay={midi => {
           setPlaying(false)
           // Avoid counting the speaker output as a second piano attack.
-          if (!listening && !pending) void playTone(midi, midi === target ? steps[index].duration / speed : undefined)
+          if (!listening && !pending) void playTone(midi, chords ? 650 : midi === target ? steps[index].duration / speed : undefined)
           onNote(midi)
         }} />
         <p role="status" className="golden-feedback">
           {running ? <strong className="live-score" data-hit={hit}>{hit === true ? '✓ ' : hit === false ? '× ' : ''}{live.points} {labels.points} · {live.streak} {labels.streak}</strong> :
             countdown ? `${labels.ready} · ${countdown}` :
-            playing ? labels.demo : !listening && mic.status !== 'idle' ? status :
+            playing ? chords ? labels.chordDemo : labels.demo : !listening && mic.status !== 'idle' ? status :
+            chords ? labels.chordHint :
             challenge ? labels.rules :
             beginner ? flow === 'waiting' ? labels.catchUp : flow === 'ready' ? labels.beginnerHint : again ? labels.again : labels.flow :
             miss !== null ? `${midiToNoteLabel(miss)} · ${labels.retry}` : again ? labels.again : status}
@@ -237,6 +260,7 @@ export function GoldenLesson({ language }: { language: Language }) {
       <div className="practice-actions">
         {!challenge && <button className="secondary" disabled={index === 0} aria-label={labels.back} onClick={() => {
           const back = rewindIndex(steps, index)
+          clearChord()
           setFlow('ready')
           if (complete) mic.reset()
           setMiss(null)
@@ -270,6 +294,6 @@ export function GoldenLesson({ language }: { language: Language }) {
         {(!challenge || complete) && <button className="secondary" onClick={restart}>{challenge ? labels.replay : labels.restart}</button>}
       </div>
     </div>
-    <p>{labels.lengths} {labels.guide} <a href="https://www.youtube.com/watch?v=o46zRIL4SRI" target="_blank" rel="noreferrer">{labels.source}</a></p>
+    <p>{chords ? labels.chordGuide : labels.lengths} {labels.guide} <a href="https://www.youtube.com/watch?v=o46zRIL4SRI" target="_blank" rel="noreferrer">{labels.source}</a></p>
   </section>
 }

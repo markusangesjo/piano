@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createNoteAttackDetector } from './noteAttacks'
+import { createChordDetector } from './chords'
 import { MIDI_LABELS } from './pitch'
 import { detectPitch, frequencyToMidi, midiToNoteLabel } from './pitchDetector'
 import type { MicrophoneStatus } from './types'
@@ -25,6 +26,7 @@ type MicrophoneOptions = {
   onPitchMatched?: () => boolean | void
   /** Called once for each detected note attack. */
   onNote?: (midi: number) => void
+  chordTargets?: readonly number[]
 }
 
 /**
@@ -32,7 +34,7 @@ type MicrophoneOptions = {
  * pitch-reading animation loop. The lesson itself stays in the component and
  * only tells the hook which pitch is expected and what to do after a match.
  */
-export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote }: MicrophoneOptions) {
+export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote, chordTargets }: MicrophoneOptions) {
   const [status, setStatus] = useState<MicrophoneStatus>('idle')
   const [heardPitch, setHeardPitch] = useState<string | null>(null)
   const [heardCorrect, setHeardCorrect] = useState<boolean | null>(null)
@@ -57,6 +59,9 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote }
   const onPitchMatchedRef = useRef(onPitchMatched)
   const onNoteRef = useRef(onNote)
   const usesNoteAttacks = onNote !== undefined
+  const chordRef = useRef(chordTargets)
+  const chordMode = !!chordTargets
+  useEffect(() => { chordRef.current = chordTargets }, [chordTargets])
 
   useEffect(() => { statusRef.current = status }, [status])
   useEffect(() => { expectedMidiRef.current = expectedMidi }, [expectedMidi])
@@ -162,7 +167,7 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote }
       // dominates the analysis buffer, which noticeably cuts detection latency.
       // Debug mode trades a bit of that latency for a much larger window so
       // the low end of the piano (down to A0) has enough samples to resolve.
-      analyser.fftSize = debugMode ? 4096 : usesNoteAttacks ? 2048 : 1024
+      analyser.fftSize = chordMode ? 8192 : debugMode ? 4096 : usesNoteAttacks ? 2048 : 1024
       analyser.smoothingTimeConstant = 0.2
 
       const source = audioContext.createMediaStreamSource(stream)
@@ -187,9 +192,23 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote }
       const maxFrequency = debugMode ? 4300 : usesNoteAttacks ? 1850 : 660
       let debugFrame = 0
       const detectNoteAttack = createNoteAttackDetector()
+      const detectChord = chordMode ? createChordDetector(buffer.length, audioContext.sampleRate) : null
+      let nextRead = 0
+      let lastChord: readonly number[] | undefined
       const listen = (now: number) => {
         const activeAnalyser = analyserRef.current
         if (!activeAnalyser || completeRef.current) return
+        if (detectChord && chordRef.current) {
+          if (lastChord && lastChord !== chordRef.current) nextRead = now + 200
+          lastChord = chordRef.current
+          if (now >= nextRead) {
+            nextRead = now + 40
+            activeAnalyser.getFloatTimeDomainData(buffer)
+            for (const note of detectChord(buffer, lastChord)) onNoteRef.current?.(note)
+          }
+          if (sessionId === microphoneSessionRef.current) rafRef.current = requestAnimationFrame(listen)
+          return
+        }
         if (debugModeRef.current) {
           debugFrame += 1
           // The debug search band is far wider than a lesson frame, so it only
@@ -299,7 +318,7 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote }
         setStatus('error')
       }
     }
-  }, [requestWakeLock, teardown, usesNoteAttacks])
+  }, [requestWakeLock, teardown, usesNoteAttacks, chordMode])
 
   useEffect(() => {
     const reacquireWakeLock = () => {

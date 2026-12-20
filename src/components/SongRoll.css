@@ -58,6 +58,18 @@
 }
 .song-roll__belt { --tick: 19%; position: absolute; inset: 0; }
 .expanded .song-roll__belt { --tick: 10%; }
+[data-chords="true"] .song-roll__belt { --tick: 4.2%; }
+[data-chords="true"] .song-roll__keys { touch-action: none; user-select: none; }
+[data-chords="true"] .song-roll__cue strong { display: inline; font: 900 1.25em var(--font-display); }
+@media (max-width: 560px) {
+  .golden .golden-heading .language-toggle:first-child {
+    display: flex;
+    width: 100%;
+  }
+  .golden .golden-heading .language-toggle:first-child button { flex: 1; padding-inline: 3px; font-size: 12px; }
+  [data-chords="true"] .song-roll__cue { gap: 3px; }
+  [data-chords="true"] .song-roll__hand b { padding-inline: 3px; }
+}
 .song-roll__row { position: absolute; inset-inline: 0; }
 .song-roll[data-hit="true"] .song-roll__track { border-color: var(--left-filled); }
 .song-roll__hand em { font-size: .8em; font-style: normal; color: var(--ink-muted); }
