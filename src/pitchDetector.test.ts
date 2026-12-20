@@ -57,3 +57,13 @@ describe('midiToNoteLabel', () => {
     expect(midiToNoteLabel(109)).toBeNull()
   })
 })
+
+it('resolves every semitone in the Golden wait mode range', () => {
+  for (let midi = 36; midi <= 93; midi += 1) {
+    for (const sampleRate of [44100, 48000]) {
+      const frequency = 440 * 2 ** ((midi - 69) / 12)
+      const detection = detectPitch(sineWave(frequency, { sampleRate }), sampleRate, 60, 1850)
+      expect(frequencyToMidi(detection?.frequency ?? 0)).toBe(midi)
+    }
+  }
+})

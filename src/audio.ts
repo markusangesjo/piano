@@ -63,13 +63,13 @@ export async function resetAudioState() {
   await closingAudioContextPromise
 }
 
-export async function playTone(pitch: PianoKey) {
+export async function playTone(pitch: PianoKey | number) {
   try {
     const context = getAudioContext()
     if (!context) return
     if (context.state === 'suspended') await context.resume()
 
-    const frequency = getFrequency(pitch)
+    const frequency = typeof pitch === 'number' ? 440 * 2 ** ((pitch - 69) / 12) : getFrequency(pitch)
     if (!frequency) return
     const now = context.currentTime
     const releaseAt = now + RELEASE_TIME

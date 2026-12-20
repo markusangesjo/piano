@@ -84,6 +84,63 @@ describe('Note Nest lesson', () => {
     return { runFrames, getUserMedia, trackStop }
   }
 
+  it('waits for Golden notes, ignores held repetitions and stops listening on exit', async () => {
+    let hz = 392
+    const mic = stubMicrophone({ frequency: () => hz, driveFrames: true })
+    render(<App />)
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Golden ·/))
+    fireEvent.click(screen.getByText('Starta mikrofon'))
+    await screen.findByText('Jag lyssnar och väntar på rätt ton.')
+    act(() => mic.runFrames(4))
+    expect(screen.getByText('1 / 195')).toBeInTheDocument()
+    hz = 440
+    act(() => mic.runFrames(4))
+    expect(screen.getByText('2 / 195')).toBeInTheDocument()
+    hz = 493.88
+    act(() => mic.runFrames(8))
+    act(() => mic.runFrames(6))
+    expect(screen.getByText('3 / 195')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Låtar'))
+    expect(mic.trackStop).toHaveBeenCalledOnce()
+  })
+
+  it('can finish one hand of a Golden section by touch and restart', () => {
+    render(<App />)
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Golden ·/))
+    fireEvent.change(screen.getByLabelText('Välj del'), { target: { value: '1' } })
+    fireEvent.click(screen.getByText('Höger'))
+    fireEvent.click(screen.getByLabelText('Spela E5'))
+    expect(screen.getByText(/Prova den markerade/)).toBeInTheDocument()
+    for (const note of ['D5', 'D5', 'D5', 'F♯5', 'E5', 'F♯5', 'E5', 'E5', 'F♯5', 'E5', 'E5', 'D5']) {
+      fireEvent.click(screen.getByLabelText('Spela ' + note))
+    }
+    expect(screen.getByText(/Snyggt spelat/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Börja om'))
+    expect(screen.getByText('1 / 12')).toBeInTheDocument()
+  })
+
+  it('previews Golden at half speed, pauses, rewinds and keeps position across full screen', () => {
+    vi.useFakeTimers()
+    render(<App />)
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Golden ·/))
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '0.5' } })
+    fireEvent.click(screen.getByText('Spela upp'))
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByText('1 / 195')).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(200))
+    expect(screen.getByText('2 / 195')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Pausa'))
+    fireEvent.click(screen.getByText('Helskärm'))
+    act(() => vi.advanceTimersByTime(3000))
+    fireEvent.click(screen.getByText('Avsluta helskärm'))
+    expect(screen.getByText('2 / 195')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Backa 5 sekunder'))
+    expect(screen.getByText('1 / 195')).toBeInTheDocument()
+  })
+
   it('defaults to Swedish and shows the note alphabet and piano keys', () => {
     render(<App />)
     expect(screen.getByRole('heading', { name: /möt dina tonvänner/i })).toBeInTheDocument()

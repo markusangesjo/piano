@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createNoteAttackDetector } from './noteAttacks'
 import { MIDI_LABELS } from './pitch'
 import { detectPitch, frequencyToMidi, midiToNoteLabel } from './pitchDetector'
 import type { MicrophoneStatus } from './types'
@@ -14,14 +15,16 @@ export type UnstableReading = { frequency: number; clarity: number }
 
 type MicrophoneOptions = {
   /** MIDI number the learner has to play to move on. */
-  expectedMidi: number
+  expectedMidi?: number
   /** True once the current sequence is finished; stops the analysis loop. */
   complete: boolean
   /**
    * Called after a correct pitch has been held for the settle delay. Return
    * true when the whole sequence is finished so listening can stop.
    */
-  onPitchMatched: () => boolean | void
+  onPitchMatched?: () => boolean | void
+  /** Called once for each detected note attack. */
+  onNote?: (midi: number) => void
 }
 
 /**
@@ -29,7 +32,7 @@ type MicrophoneOptions = {
  * pitch-reading animation loop. The lesson itself stays in the component and
  * only tells the hook which pitch is expected and what to do after a match.
  */
-export function useMicrophone({ expectedMidi, complete, onPitchMatched }: MicrophoneOptions) {
+export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote }: MicrophoneOptions) {
   const [status, setStatus] = useState<MicrophoneStatus>('idle')
   const [heardPitch, setHeardPitch] = useState<string | null>(null)
   const [heardCorrect, setHeardCorrect] = useState<boolean | null>(null)
@@ -52,10 +55,13 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
   const expectedMidiRef = useRef(expectedMidi)
   const completeRef = useRef(complete)
   const onPitchMatchedRef = useRef(onPitchMatched)
+  const onNoteRef = useRef(onNote)
+  const usesNoteAttacks = onNote !== undefined
 
   useEffect(() => { statusRef.current = status }, [status])
   useEffect(() => { expectedMidiRef.current = expectedMidi }, [expectedMidi])
   useEffect(() => { completeRef.current = complete }, [complete])
+  useEffect(() => { onNoteRef.current = onNote }, [onNote])
   // Track the newest callback without tearing down the running listen loop.
   useEffect(() => { onPitchMatchedRef.current = onPitchMatched })
 
@@ -68,7 +74,10 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
   const requestWakeLock = useCallback(async () => {
     if (!navigator.wakeLock || wakeLockRef.current || document.visibilityState !== 'visible') return
     try {
-      wakeLockRef.current = await navigator.wakeLock.request('screen')
+      const sessionId = microphoneSessionRef.current
+      const lock = await navigator.wakeLock.request('screen')
+      if (sessionId !== microphoneSessionRef.current || wakeLockRef.current) await lock.release()
+      else wakeLockRef.current = lock
     } catch {
       // Wake Lock is optional and may be denied by the browser or device.
     }
@@ -105,13 +114,18 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
     setStatus(nextStatus)
   }, [teardown])
 
+  useEffect(() => {
+    if (complete && usesNoteAttacks) releaseResources()
+  }, [complete, releaseResources, usesNoteAttacks])
+
   const reset = useCallback(() => {
+    if (usesNoteAttacks) stop()
     lastMidiRef.current = null
     stableFramesRef.current = 0
     matchedRef.current = false
     setHeardPitch(null)
     setHeardCorrect(null)
-  }, [])
+  }, [stop, usesNoteAttacks])
   const start = useCallback(async (debugMode = false) => {
     const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!navigator.mediaDevices?.getUserMedia || !AudioContextClass) {
@@ -138,26 +152,21 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
         stream.getTracks().forEach((track) => track.stop())
         return
       }
+      streamRef.current = stream
       const audioContext = new AudioContextClass()
+      audioContextRef.current = audioContext
       if (audioContext.state === 'suspended') await audioContext.resume()
+      if (sessionId !== microphoneSessionRef.current) return
       const analyser = audioContext.createAnalyser()
       // A smaller window shortens how long a new note has to sound before it
       // dominates the analysis buffer, which noticeably cuts detection latency.
       // Debug mode trades a bit of that latency for a much larger window so
       // the low end of the piano (down to A0) has enough samples to resolve.
-      analyser.fftSize = debugMode ? 4096 : 1024
+      analyser.fftSize = debugMode ? 4096 : usesNoteAttacks ? 2048 : 1024
       analyser.smoothingTimeConstant = 0.2
 
       const source = audioContext.createMediaStreamSource(stream)
       source.connect(analyser)
-      if (sessionId !== microphoneSessionRef.current) {
-        stream.getTracks().forEach((track) => track.stop())
-        void audioContext.close()
-        return
-      }
-
-      streamRef.current = stream
-      audioContextRef.current = audioContext
       analyserRef.current = analyser
       setStatus('listening')
       void requestWakeLock()
@@ -174,10 +183,11 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
       // A3 (220 Hz) comfortably inside the search band: with a 220 Hz floor the
       // shortest resolvable lag maps to ~220.5 Hz, so the lowest song note would
       // sit right on the edge of what the detector could ever report.
-      const minFrequency = debugMode ? 24 : 196
-      const maxFrequency = debugMode ? 4300 : 660
+      const minFrequency = debugMode ? 24 : usesNoteAttacks ? 60 : 196
+      const maxFrequency = debugMode ? 4300 : usesNoteAttacks ? 1850 : 660
       let debugFrame = 0
-      const listen = () => {
+      const detectNoteAttack = createNoteAttackDetector()
+      const listen = (now: number) => {
         const activeAnalyser = analyserRef.current
         if (!activeAnalyser || completeRef.current) return
         if (debugModeRef.current) {
@@ -193,6 +203,18 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
         activeAnalyser.getFloatTimeDomainData(buffer)
         const minimumRms = debugMode ? 0.003 : 0.01
         const detection = detectPitch(buffer, audioContext.sampleRate, minFrequency, maxFrequency, minimumRms, difference, cmndf)
+
+        if (usesNoteAttacks && !debugMode) {
+          const midi = detection ? frequencyToMidi(detection.frequency) : null
+          const playableMidi = midi !== null && midi >= 36 && midi <= 93 ? midi : null
+          const attack = detectNoteAttack(playableMidi, detection?.rms ?? 0, now)
+          if (attack !== null) {
+            setHeardPitch(midiToNoteLabel(attack))
+            onNoteRef.current?.(attack)
+          }
+          if (sessionId === microphoneSessionRef.current) rafRef.current = requestAnimationFrame(listen)
+          return
+        }
 
         if (!detection) {
           stableFramesRef.current = 0
@@ -248,7 +270,7 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
                 advanceTimeoutRef.current = null
                 setHeardPitch(null)
                 setHeardCorrect(null)
-                const sequenceFinished = onPitchMatchedRef.current()
+                const sequenceFinished = onPitchMatchedRef.current?.()
                 lastMidiRef.current = null
                 stableFramesRef.current = 0
                 matchedRef.current = false
@@ -268,20 +290,19 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
 
       rafRef.current = requestAnimationFrame(listen)
     } catch (error) {
-      const shouldReportFailure = sessionId === microphoneSessionRef.current
+      if (sessionId !== microphoneSessionRef.current) return
       teardown()
-      if (!shouldReportFailure) return
       if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) {
         setStatus('denied')
       } else {
         setStatus('error')
       }
     }
-  }, [requestWakeLock, teardown])
+  }, [requestWakeLock, teardown, usesNoteAttacks])
 
   useEffect(() => {
     const reacquireWakeLock = () => {
-      if (document.visibilityState === 'visible' && statusRef.current === 'listening') void requestWakeLock()
+      if (document.visibilityState === 'visible' && statusRef.current === 'listening' && !completeRef.current) void requestWakeLock()
     }
     document.addEventListener('visibilitychange', reacquireWakeLock)
     return () => {
@@ -293,5 +314,5 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched }: Microp
   // Release the microphone, analyser and wake lock when the app unmounts.
   useEffect(() => () => releaseResources(), [releaseResources])
 
-  return { status, heardPitch, heardCorrect, debugInfo, debugUnstable, start, stop, reset }
+  return { status: complete && usesNoteAttacks ? 'completed' : status, heardPitch, heardCorrect, debugInfo, debugUnstable, start, stop, reset }
 }

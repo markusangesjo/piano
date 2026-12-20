@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { playTone } from './audio'
 import { Icon } from './components/Icon'
 import { Piano } from './components/Piano'
+import { GoldenLesson } from './components/GoldenLesson'
 import { Staff } from './components/Staff'
 import { COPY } from './copy'
 import { PITCHES, PITCH_INFO, PITCH_TO_MIDI, PRACTICE_SEQUENCE, isWhiteKey, pianoKeyLabel, pitchLabel, type PianoKey, type Pitch } from './pitch'
@@ -36,7 +37,7 @@ function App() {
   const [quizPitch, setQuizPitch] = useState<Pitch>('E4')
   const [answer, setAnswer] = useState<PianoKey | null>(null)
   const [streak, setStreak] = useState(0)
-  const [selectedSongId, setSelectedSongId] = useState<SongId | null>(null)
+  const [selectedSongId, setSelectedSongId] = useState<SongId | 'golden' | null>(null)
   const [practiceIndex, setPracticeIndex] = useState(0)
   const [practiceComplete, setPracticeComplete] = useState(false)
 
@@ -93,7 +94,7 @@ function App() {
     setTab(nextTab)
   }
 
-  const chooseSong = (songId: SongId) => {
+  const chooseSong = (songId: SongId | 'golden') => {
     stopMicrophone('idle')
     restartPractice()
     setSelectedSongId(songId)
@@ -134,7 +135,7 @@ function App() {
 
   useEffect(() => {
     if (tab !== 'practice' && tab !== 'song' && tab !== 'debug') return
-    if (tab === 'song' && !selectedSongId) return
+    if (tab === 'song' && (!selectedSongId || selectedSongId === 'golden')) return
 
     let cancelled = false
     const startIfPermissionGranted = async () => {
@@ -246,10 +247,13 @@ function App() {
           <button className="primary" type="button" onClick={micStatus === 'listening' ? () => stopMicrophone('idle') : () => startMicrophone(true)}>{micStatus === 'listening' ? copy.microphoneStop : copy.microphoneButton}</button>
         </div>
       </div>
-    </section> : <section className="page quiz-page">
+    </section> : songMode && selectedSongId === 'golden' ? <GoldenLesson language={language} /> : <section className="page quiz-page">
       {songMode && !selectedSong ? <>
         <div className="intro"><p className="eyebrow">{copy.song}</p><h1>{copy.chooseSong}</h1></div>
-        <div className="song-picker">{SONGS.map((song) => <button key={song.id} type="button" className="song-option" onClick={() => chooseSong(song.id)}>{song.title[language]}</button>)}</div>
+        <div className="song-picker">
+          <button type="button" className="song-option" onClick={() => chooseSong('golden')}>Golden · HUNTR/X</button>
+          {SONGS.map((song) => <button key={song.id} type="button" className="song-option" onClick={() => chooseSong(song.id)}>{song.title[language]}</button>)}
+        </div>
       </> : <>
         <div className="intro"><p className="eyebrow">{songMode ? copy.songLesson(songTitleText, practiceComplete ? activeSequence.length : practiceIndex + 1, activeSequence.length) : copy.practiceLesson(practiceComplete ? activeSequence.length : practiceIndex + 1, activeSequence.length)}</p><h1>{practiceTitle}</h1><p className="lede">{practiceLead}</p></div>
         <div className="quiz-card practice-card">
