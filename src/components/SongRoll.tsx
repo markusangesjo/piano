@@ -88,6 +88,7 @@ export function SongRoll({ steps, index, language, onPlay, matched = [] }: {
                   return (
                     <span
                       className="song-roll__tile"
+                      data-black={isBlack(midi)}
                       data-hand={unison ? 'both' : hand}
                       data-matched={distance === 0 && matched.includes(midi)}
                       key={hand}
