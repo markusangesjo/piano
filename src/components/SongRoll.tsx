@@ -41,38 +41,49 @@ function getKeys(steps: readonly Step[]) {
   }
 }
 
-export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, thumbs }: {
+export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, thumbs, graceMs }: {
   steps: readonly Step[]
   index: number
   language: Language
   onPlay: (midi: number) => void
   playing: boolean
   speed: number
+  graceMs: number
   hit?: boolean
   thumbs: boolean
 }) {
   const belt = useRef<HTMLDivElement>(null)
-  const previous = useRef({ steps, index, playing })
+  const previous = useRef({ steps, index, playing, graceMs })
   const current = steps[index]
   // One moving layer keeps all the bars aligned. In practice the next onset
   // is the stopping point. In timed modes it is the next clock boundary.
   useLayoutEffect(() => {
     const last = previous.current
-    previous.current = { steps, index, playing }
+    previous.current = { steps, index, playing, graceMs }
     const node = belt.current
     if (!node?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const advancing = !playing && !last.playing && last.steps === steps && last.index + 1 === index
+    const offset = (ticks: number) => `translateY(calc(var(--tick) * ${ticks}))`
+    if (graceMs) {
+      const before = (current.time - steps[index - 1].time) / TICK_MS
+      const after = (steps[index + 1].time - current.time) / TICK_MS
+      const animation = node.animate([
+        { transform: offset(-before) },
+        { transform: offset(0), offset: (graceMs - 800) / graceMs, easing: 'ease-out' },
+        { transform: offset(after) },
+      ], { duration: graceMs, fill: 'forwards' })
+      return () => animation.cancel()
+    }
+    const advancing = !playing && !last.playing && !last.graceMs && last.steps === steps && last.index + 1 === index
     if (!playing && !advancing) return
     const interval = playing ? (steps[index + 1]?.time ?? current.time + current.duration) - current.time
       : current.time - steps[index - 1].time
     const distance = interval / TICK_MS
-    const offset = (ticks: number) => `translateY(calc(var(--tick) * ${ticks}))`
     const animation = node.animate([
       { transform: offset(playing ? 0 : -distance) },
       { transform: offset(playing ? distance : 0) },
     ], { duration: playing ? interval / speed : Math.min(interval / speed, 1250), fill: 'forwards' })
     return () => animation.cancel()
-  }, [steps, index, current, speed, playing])
+  }, [steps, index, current, speed, playing, graceMs])
   const { keys, whiteCount } = useMemo(() => getKeys(steps), [steps])
   const copy = ROLL_COPY[language]
   const middleC = COPY[language].middleC
