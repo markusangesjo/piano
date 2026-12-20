@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { playTone } from './audio'
 import { Icon } from './components/Icon'
 import { Piano } from './components/Piano'
-import { GoldenLesson } from './components/GoldenLesson'
+import { RollLesson } from './components/RollLesson'
+import { rollSongIds, rollSongs, type RollSongId } from './rollSongs'
 import { Staff } from './components/Staff'
 import { COPY } from './copy'
 import { PITCHES, PITCH_INFO, PITCH_TO_MIDI, PRACTICE_SEQUENCE, isWhiteKey, pianoKeyLabel, pitchLabel, type PianoKey, type Pitch } from './pitch'
@@ -37,7 +38,8 @@ function App() {
   const [quizPitch, setQuizPitch] = useState<Pitch>('E4')
   const [answer, setAnswer] = useState<PianoKey | null>(null)
   const [streak, setStreak] = useState(0)
-  const [selectedSongId, setSelectedSongId] = useState<SongId | 'golden' | null>(null)
+  const [selectedSongId, setSelectedSongId] = useState<SongId | RollSongId | null>(null)
+  const rollId = rollSongIds.find(id => id === selectedSongId)
   const [practiceIndex, setPracticeIndex] = useState(0)
   const [practiceComplete, setPracticeComplete] = useState(false)
 
@@ -94,7 +96,7 @@ function App() {
     setTab(nextTab)
   }
 
-  const chooseSong = (songId: SongId | 'golden') => {
+  const chooseSong = (songId: SongId | RollSongId) => {
     stopMicrophone('idle')
     restartPractice()
     setSelectedSongId(songId)
@@ -135,7 +137,7 @@ function App() {
 
   useEffect(() => {
     if (tab !== 'practice' && tab !== 'song' && tab !== 'debug') return
-    if (tab === 'song' && (!selectedSongId || selectedSongId === 'golden')) return
+    if (tab === 'song' && (!selectedSongId || rollId)) return
 
     let cancelled = false
     const startIfPermissionGranted = async () => {
@@ -151,7 +153,7 @@ function App() {
 
     void startIfPermissionGranted()
     return () => { cancelled = true }
-  }, [tab, selectedSongId, startMicrophone])
+  }, [tab, selectedSongId, rollId, startMicrophone])
 
   useEffect(() => {
     if ((tab !== 'practice' && tab !== 'song' && tab !== 'debug') && (micStatus === 'listening' || micStatus === 'requesting')) {
@@ -247,11 +249,11 @@ function App() {
           <button className="primary" type="button" onClick={micStatus === 'listening' ? () => stopMicrophone('idle') : () => startMicrophone(true)}>{micStatus === 'listening' ? copy.microphoneStop : copy.microphoneButton}</button>
         </div>
       </div>
-    </section> : songMode && selectedSongId === 'golden' ? <GoldenLesson language={language} /> : <section className="page quiz-page">
+    </section> : songMode && rollId ? <RollLesson key={rollId} songId={rollId} language={language} /> : <section className="page quiz-page">
       {songMode && !selectedSong ? <>
         <div className="intro"><p className="eyebrow">{copy.song}</p><h1>{copy.chooseSong}</h1></div>
         <div className="song-picker">
-          <button type="button" className="song-option" onClick={() => chooseSong('golden')}>Golden · HUNTR/X</button>
+          {rollSongIds.map(id => <button key={id} type="button" className="song-option" onClick={() => chooseSong(id)}>{rollSongs[id].title} · {rollSongs[id].artist}</button>)}
           {SONGS.map((song) => <button key={song.id} type="button" className="song-option" onClick={() => chooseSong(song.id)}>{song.title[language]}</button>)}
         </div>
       </> : <>

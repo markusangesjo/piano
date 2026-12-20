@@ -3,6 +3,11 @@ import { PITCH_INFO, type Pitch, type SongPitch } from './pitch'
 export const COPY = {
   sv: {
     home: 'Note Nest startsida',
+    juleljus: {
+      parts: ['Hela låten', '1 · Nu tändas', '2 · På jordens', '3 · Och tusen', '4 · På himlens'],
+      source: 'Se noterna hos Fria noter',
+      chordGuide: 'Öva G, C, D och G. Spela basen med vänster hand och treklangen med höger.',
+    },
     golden: {
       section: 'Välj del', parts: ['Hela låten', '1 · Vers', '2 · Före refrängen', '3 · Refräng', '4 · Mellandel', '5 · Avslutning'],
       hands: 'Öva med', both: 'Båda', left: 'Vänster', right: 'Höger',
@@ -118,6 +123,11 @@ export const COPY = {
   },
   en: {
     home: 'Note Nest home',
+    juleljus: {
+      parts: ['Whole song', '1 · Nu tändas', '2 · På jordens', '3 · Och tusen', '4 · På himlens'],
+      source: 'View sheet music at Fria noter',
+      chordGuide: 'Practice G, C, D and G. Play the bass with your left hand and the triad with your right.',
+    },
     golden: {
       section: 'Choose a part', parts: ['Whole song', '1 · Verse', '2 · Pre-chorus', '3 · Chorus', '4 · Middle section', '5 · Ending'],
       hands: 'Practice with', both: 'Both', left: 'Left', right: 'Right',

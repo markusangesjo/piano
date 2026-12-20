@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { playTone, resetAudioState } from '../audio'
 import { COPY } from '../copy'
-import { GOLDEN, rewindIndex, type GoldenStep } from '../golden'
+import { rewindIndex, type GoldenStep } from '../golden'
+import { rollSongs, type RollSongId } from '../rollSongs'
 import { midiToNoteLabel } from '../pitchDetector'
 import type { Language } from '../types'
 import { useMicrophone } from '../useMicrophone'
@@ -18,9 +19,10 @@ function sound(step: GoldenStep, speed: number) {
   for (const note of notesFor(step)) void playTone(note.midi, step.duration / speed)
 }
 
-export function GoldenLesson({ language }: { language: Language }) {
+export function RollLesson({ language, songId }: { language: Language; songId: RollSongId }) {
+  const song = rollSongs[songId]
   const copy = COPY[language]
-  const labels = copy.golden
+  const labels = { ...copy.golden, ...copy[songId] }
   const [part, setPart] = useState(0)
   const [hand, setHand] = useState<Hand>('both')
   const [index, setIndex] = useState(0)
@@ -47,15 +49,15 @@ export function GoldenLesson({ language }: { language: Language }) {
   const judged = useRef<boolean | undefined>(undefined)
   const running = countdown === 0
   const busy = countdown !== null
-  const recordKey = `note-nest:golden:${part}:${hand}:${speed}`
+  const recordKey = `note-nest:${songId}:${part}:${hand}:${speed}`
   const [expanded, setExpanded] = useState(false)
   const [thumbs, setThumbs] = useState(true)
   const panel = useRef<HTMLElement>(null)
   const steps = useMemo(() => {
-    if (chords) return chordExercise(hand)
-    const phrase = part ? GOLDEN[part - 1] : GOLDEN.flat()
+    if (chords) return chordExercise(hand, song.progression)
+    const phrase = part ? song.phrases[part - 1] : song.phrases.flat()
     return phrase.filter(step => hand === 'both' || step[hand] !== undefined)
-  }, [part, hand, chords])
+  }, [part, hand, chords, song])
   const chord = steps[index]?.chord
   const chordTargets = useMemo(() => chord?.notes.map(note => note.midi), [chord])
   const complete = index >= steps.length
@@ -206,7 +208,7 @@ export function GoldenLesson({ language }: { language: Language }) {
 
   return <section ref={panel} className={expanded ? 'page golden expanded' : 'page golden'}>
     <div className="golden-heading">
-      <h1>Golden <small>HUNTR/X</small></h1>
+      <h1>{song.title} <small>{song.artist}</small></h1>
       <div className="golden-tools">
       <button className="secondary thumb-toggle" aria-pressed={thumbs} onClick={() => setThumbs(!thumbs)}>{labels.thumbs}</button>
       {!chords && <select disabled={busy} aria-label={labels.section} value={part} onChange={event => {
@@ -294,6 +296,6 @@ export function GoldenLesson({ language }: { language: Language }) {
         {(!challenge || complete) && <button className="secondary" onClick={restart}>{challenge ? labels.replay : labels.restart}</button>}
       </div>
     </div>
-    <p>{chords ? labels.chordGuide : labels.lengths} {labels.guide} <a href="https://www.youtube.com/watch?v=o46zRIL4SRI" target="_blank" rel="noreferrer">{labels.source}</a></p>
+    <p>{chords ? labels.chordGuide : labels.lengths} {labels.guide} <a href={song.source} target="_blank" rel="noreferrer">{labels.source}</a></p>
   </section>
 }

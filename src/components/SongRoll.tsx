@@ -111,7 +111,7 @@ export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, 
               {copy[hand]}
               {midi !== undefined && <b>{pitchName(midi)}</b>}
               {midi !== undefined && <span>{current.finger} · {COPY[language].golden.fingers[current.finger - 1]}</span>}
-              {midi !== undefined && current.duration >= 3 * TICK_MS - 1 && <em>{COPY[language].golden.hold}</em>}
+              {midi !== undefined && (current.hold ?? current.duration >= 3 * TICK_MS - 1) && <em>{labels.hold}</em>}
             </span>
           )
         })}

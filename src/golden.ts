@@ -3,6 +3,7 @@
 export const TICK_MS = 2000 / 8.1
 
 export type GoldenStep = {
+  hold?: boolean
   chord?: { name: string; notes: { midi: number; hand: 'left' | 'right'; finger: number }[] }
   time: number; duration: number; left?: number; right?: number; finger: number
   thumbs: { left: number; right: number }

@@ -93,6 +93,22 @@ describe('Note Nest lesson', () => {
     return { runFrames, getUserMedia, trackStop }
   }
 
+  it('plays the full Juleljus melody and offers its own phrases and chords', () => {
+    render(<App />)
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Nu tändas tusen juleljus/))
+    expect(screen.getByText('1 / 28')).toBeInTheDocument()
+    const melody = 'D4 B4 B4 A4 A4 G4 E4 D4 D4 E4 E4 A4 F♯4 D4 D4 D5 D5 C5 C5 B4 G4 E4 E4 F♯4 F♯4 A4 A4 G4'
+    for (const note of melody.split(' ')) fireEvent.click(screen.getByLabelText('Spela ' + note))
+    expect(screen.getByText(/Snyggt spelat/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Välj del'), { target: { value: '4' } })
+    expect(screen.getByText('1 / 6')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Ackord'))
+    fireEvent.click(screen.getByText('Vänster'))
+    for (const key of ['G3', 'C3', 'D3', 'G3']) fireEvent.click(screen.getByLabelText('Spela ' + key))
+    expect(screen.getByText(/alla fyra ackorden/)).toBeInTheDocument()
+  })
+
   it('hears soft Golden notes, ignores held repetitions and stops listening on exit', async () => {
     let hz = 392
     const mic = stubMicrophone({ frequency: () => hz, driveFrames: true, amplitude: 0.009 })

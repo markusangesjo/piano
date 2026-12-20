@@ -1,15 +1,15 @@
 import { TICK_MS, type GoldenStep } from './golden'
 
-// A simple accompaniment exercise in the melody's key, separate from the video.
 const shapes = [
   { name: 'C', bass: 48, right: [60, 64, 67], bassFinger: 5 },
   { name: 'G', bass: 55, right: [67, 71, 74], bassFinger: 1 },
   { name: 'D', bass: 50, right: [62, 66, 69], bassFinger: 4 },
   { name: 'Em', bass: 52, right: [64, 67, 71], bassFinger: 3 },
-]
+] as const
 
-export function chordExercise(hand: 'left' | 'right' | 'both'): GoldenStep[] {
-  return shapes.map(({ name, bass, right, bassFinger }, index) => {
+export function chordExercise(hand: 'left' | 'right' | 'both', progression: readonly typeof shapes[number]['name'][] = ['C', 'G', 'D', 'Em']): GoldenStep[] {
+  return progression.map((name, index) => {
+    const { bass, right, bassFinger } = shapes.find(shape => shape.name === name)!
     const notes = [
       ...(hand === 'right' ? [] : [{ midi: bass, hand: 'left' as const, finger: bassFinger }]),
       ...(hand === 'left' ? [] : right.map((midi, i) => ({ midi, hand: 'right' as const, finger: [1, 3, 5][i] }))),
