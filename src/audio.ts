@@ -63,7 +63,7 @@ export async function resetAudioState() {
   await closingAudioContextPromise
 }
 
-export async function playTone(pitch: PianoKey | number, durationMs?: number) {
+export async function playTone(pitch: PianoKey | number, durationMs?: number, volume = 1) {
   try {
     const context = getAudioContext()
     if (!context) return
@@ -98,7 +98,7 @@ export async function playTone(pitch: PianoKey | number, durationMs?: number) {
       osc.type = type
       osc.frequency.setValueAtTime(frequency * startRatio * multiple, now)
       osc.frequency.exponentialRampToValueAtTime(frequency * multiple, now + 0.03)
-      partialGain.gain.value = level
+      partialGain.gain.value = level * volume
       osc.connect(partialGain).connect(voiceMix)
       osc.start(now)
       osc.stop(releaseAt + 0.05)

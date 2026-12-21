@@ -1,4 +1,17 @@
-import { chordExercise, createChordDetector, notesFor } from './chords'
+import { chordExercise, chordPart, createChordDetector, notesFor } from './chords'
+import { rollSongIds, rollSongs } from './rollSongs'
+
+it.each(rollSongIds)('covers the whole melody and joins sections without gaps for %s', id => {
+  const song = rollSongs[id]
+  const all = chordPart(id, 'both', 0)
+  expect(all).toEqual(song.phrases.flatMap((_, i) => chordPart(id, 'both', i + 1)))
+  const melody = song.phrases.flat()
+  const last = melody[melody.length - 1]
+  all.forEach((step, i) => {
+    expect(step.duration).toBeGreaterThan(0)
+    expect(step.time + step.duration).toBeCloseTo(all[i + 1]?.time ?? last.time + last.duration)
+  })
+})
 
 function synth(notes: number[], rate: number) {
   return Float32Array.from({ length: 8192 }, (_, i) =>

@@ -27,6 +27,7 @@ type MicrophoneOptions = {
   /** Called once for each detected note attack. */
   onNote?: (midi: number) => void
   chordTargets?: readonly number[]
+  holdMs?: number
 }
 
 /**
@@ -34,7 +35,7 @@ type MicrophoneOptions = {
  * pitch-reading animation loop. The lesson itself stays in the component and
  * only tells the hook which pitch is expected and what to do after a match.
  */
-export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote, chordTargets }: MicrophoneOptions) {
+export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote, chordTargets, holdMs = 0 }: MicrophoneOptions) {
   const [status, setStatus] = useState<MicrophoneStatus>('idle')
   const [heardPitch, setHeardPitch] = useState<string | null>(null)
   const [heardCorrect, setHeardCorrect] = useState<boolean | null>(null)
@@ -60,6 +61,8 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote, 
   const onNoteRef = useRef(onNote)
   const usesNoteAttacks = onNote !== undefined
   const chordRef = useRef(chordTargets)
+  const holdRef = useRef(holdMs)
+  useEffect(() => { holdRef.current = holdMs }, [holdMs])
   const chordMode = !!chordTargets
   useEffect(() => { chordRef.current = chordTargets }, [chordTargets])
 
@@ -195,16 +198,26 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote, 
       const detectChord = chordMode ? createChordDetector(buffer.length, audioContext.sampleRate) : null
       let nextRead = 0
       let lastChord: readonly number[] | undefined
+      let heldSince: number | undefined
+      let sustained: number | null = null
       const listen = (now: number) => {
         const activeAnalyser = analyserRef.current
         if (!activeAnalyser || completeRef.current) return
         if (detectChord && chordRef.current) {
-          if (lastChord && lastChord !== chordRef.current) nextRead = now + 200
+          if (lastChord && lastChord !== chordRef.current) {
+            nextRead = now + 200
+            heldSince = undefined
+          }
           lastChord = chordRef.current
           if (now >= nextRead) {
             nextRead = now + 40
             activeAnalyser.getFloatTimeDomainData(buffer)
-            for (const note of detectChord(buffer, lastChord)) onNoteRef.current?.(note)
+            const heard = detectChord(buffer, lastChord)
+            if (heard.length === lastChord.length) heldSince ??= now
+            else heldSince = undefined
+            if (!holdRef.current || (heldSince !== undefined && now - heldSince >= holdRef.current)) {
+              for (const note of heard) onNoteRef.current?.(note)
+            }
           }
           if (sessionId === microphoneSessionRef.current) rafRef.current = requestAnimationFrame(listen)
           return
@@ -229,8 +242,14 @@ export function useMicrophone({ expectedMidi, complete, onPitchMatched, onNote, 
           const playableMidi = midi !== null && midi >= 36 && midi <= 93 ? midi : null
           const attack = detectNoteAttack(playableMidi, detection?.rms ?? 0, now)
           if (attack !== null) {
-            setHeardPitch(midiToNoteLabel(attack))
-            onNoteRef.current?.(attack)
+            sustained = attack
+            heldSince = now
+          }
+          if (playableMidi !== sustained) sustained = null
+          if (sustained !== null && heldSince !== undefined && now - heldSince >= holdRef.current) {
+            setHeardPitch(midiToNoteLabel(sustained))
+            onNoteRef.current?.(sustained)
+            sustained = null
           }
           if (sessionId === microphoneSessionRef.current) rafRef.current = requestAnimationFrame(listen)
           return

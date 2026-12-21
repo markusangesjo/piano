@@ -5,6 +5,10 @@ import { resetAudioState } from './audio'
 import { BLACK_KEYS, PITCHES, PITCH_INFO } from './pitch'
 import { afterEach, vi } from 'vitest'
 
+function choose(name: string, value: string) {
+  fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } })
+}
+
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -103,10 +107,14 @@ describe('Note Nest lesson', () => {
     expect(screen.getByText(/Snyggt spelat/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Välj del'), { target: { value: '4' } })
     expect(screen.getByText('1 / 6')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('Ackord'))
-    fireEvent.click(screen.getByText('Vänster'))
+    choose('Spela', 'chords')
+    choose('Öva med', 'left')
+    expect(screen.getByText('1 / 2')).toBeInTheDocument()
+    choose('Välj del', '0')
+    expect(screen.getByText('1 / 12')).toBeInTheDocument()
+    choose('Välj del', '-1')
     for (const key of ['G3', 'C3', 'D3', 'G3']) fireEvent.click(screen.getByLabelText('Spela ' + key))
-    expect(screen.getByText(/alla fyra ackorden/)).toBeInTheDocument()
+    expect(screen.getByText(/spelade kompet/)).toBeInTheDocument()
   })
 
   it('hears soft Golden notes, ignores held repetitions and stops listening on exit', async () => {
@@ -135,7 +143,7 @@ describe('Note Nest lesson', () => {
     render(<App />)
     fireEvent.click(screen.getByText('Låtar'))
     fireEvent.click(screen.getByText(/Golden ·/))
-    fireEvent.click(screen.getByText('Nybörjare'))
+    choose('Spelsätt', 'beginner')
     expect(screen.getByRole('slider')).toHaveValue('0.6')
     fireEvent.click(screen.getByLabelText('Spela A5'))
     act(() => vi.advanceTimersByTime(5000))
@@ -154,8 +162,8 @@ describe('Note Nest lesson', () => {
     fireEvent.click(screen.getByText('Börja om'))
     act(() => vi.advanceTimersByTime(5000))
     expect(screen.getByText('1 / 195')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('Öva'))
-    expect(screen.getByRole('slider')).toHaveValue('1')
+    choose('Spelsätt', 'practice')
+    expect(screen.getByRole('slider')).toHaveValue('0.6')
   })
 
   it('accepts a microphone octave error in beginner mode', async () => {
@@ -163,7 +171,7 @@ describe('Note Nest lesson', () => {
     render(<App />)
     fireEvent.click(screen.getByText('Låtar'))
     fireEvent.click(screen.getByText(/Golden ·/))
-    fireEvent.click(screen.getByText('Nybörjare'))
+    choose('Spelsätt', 'beginner')
     fireEvent.click(screen.getByText('Starta mikrofon'))
     await screen.findByText('Stoppa mikrofon')
     act(() => mic.runFrames(4))
@@ -176,33 +184,72 @@ describe('Note Nest lesson', () => {
     render(<App />)
     fireEvent.click(screen.getByText('Låtar'))
     fireEvent.click(screen.getByText(/Golden ·/))
-    fireEvent.click(screen.getByText('Ackord'))
+    choose('Spela', 'chords')
+    choose('Svårighetsgrad', 'normal')
     fireEvent.click(screen.getByText('Starta mikrofon'))
     await screen.findByText('Stoppa mikrofon')
     act(() => mic.runFrames(4, 50))
-    expect(screen.getByText('1 / 4')).toBeInTheDocument()
+    expect(screen.getByText('1 / 41')).toBeInTheDocument()
     chord.push(329.63)
     act(() => mic.runFrames(2, 50))
-    expect(screen.getByText('2 / 4')).toBeInTheDocument()
+    expect(screen.getByText('2 / 41')).toBeInTheDocument()
     chord.splice(0, 4, 196, 392, 493.88, 587.33)
     act(() => mic.runFrames(6, 50))
-    expect(screen.getByText('3 / 4')).toBeInTheDocument()
+    expect(screen.getByText('3 / 41')).toBeInTheDocument()
   })
 
   it('collects each chord tone once and lets the learner switch hands', () => {
     render(<App />)
     fireEvent.click(screen.getByText('Låtar'))
     fireEvent.click(screen.getByText(/Golden ·/))
-    fireEvent.click(screen.getByText('Ackord'))
+    choose('Spela', 'chords')
     for (const key of ['C3', 'G4', 'G4', 'C4', 'D4']) {
       fireEvent.click(screen.getByLabelText(new RegExp('^Spela ' + key)))
     }
-    expect(screen.getByText('1 / 4')).toBeInTheDocument()
+    expect(screen.getByText('1 / 41')).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Spela E4'))
-    expect(screen.getByText('2 / 4')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('Vänster'))
+    expect(screen.getByText('2 / 41')).toBeInTheDocument()
+    choose('Öva med', 'left')
+    choose('Välj del', '-1')
     for (const key of ['C3', 'G3', 'D3', 'E3']) fireEvent.click(screen.getByLabelText('Spela ' + key))
-    expect(screen.getByText(/alla fyra ackorden/)).toBeInTheDocument()
+    expect(screen.getByText(/spelade kompet/)).toBeInTheDocument()
+  })
+
+  it('allows adjacent microphone pitches on easy and asks for a sustained note on hard', async () => {
+    let hz = 466.16
+    const mic = stubMicrophone({ frequency: () => hz, driveFrames: true })
+    render(<App />)
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Golden ·/))
+    for (const level of ['easy', 'normal', 'hard']) {
+      choose('Svårighetsgrad', level)
+      fireEvent.click(screen.getByText('Starta mikrofon'))
+      await screen.findByText('Stoppa mikrofon')
+      act(() => mic.runFrames(4, 20))
+      expect(screen.getByText(level === 'easy' ? '2 / 195' : '1 / 195')).toBeInTheDocument()
+    }
+    hz = 440
+    act(() => mic.runFrames(4, 20))
+    expect(screen.getByText('1 / 195')).toBeInTheDocument()
+    act(() => mic.runFrames(12, 20))
+    expect(screen.getByText('2 / 195')).toBeInTheDocument()
+  })
+
+  it('scores a late chord on easy without advancing the timed track on input', () => {
+    vi.useFakeTimers()
+    render(<App />)
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Golden ·/))
+    choose('Spela', 'chords')
+    choose('Spelsätt', 'challenge')
+    fireEvent.click(screen.getByText('Starta poängjakt'))
+    for (let i = 0; i < 3; i++) act(() => vi.advanceTimersByTime(1000))
+    act(() => vi.advanceTimersByTime(2500))
+    for (const key of ['C3', 'G4', 'C4', 'E4']) fireEvent.click(screen.getByLabelText(new RegExp('^Spela ' + key)))
+    expect(screen.getByText('1 / 41')).toBeInTheDocument()
+    expect(screen.getByText(/✓ 100 poäng/)).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(2500))
+    expect(screen.getByText('2 / 41')).toBeInTheDocument()
   })
 
   it('can finish one hand of a Golden section by touch and restart', () => {
@@ -210,7 +257,7 @@ describe('Note Nest lesson', () => {
     fireEvent.click(screen.getByText('Låtar'))
     fireEvent.click(screen.getByText(/Golden ·/))
     fireEvent.change(screen.getByLabelText('Välj del'), { target: { value: '1' } })
-    fireEvent.click(screen.getByText('Höger'))
+    choose('Öva med', 'right')
     fireEvent.click(screen.getByLabelText('Spela E5'))
     expect(screen.getByText(/Prova den markerade/)).toBeInTheDocument()
     for (const note of ['D5', 'D5', 'D5', 'F♯5', 'E5', 'F♯5', 'E5', 'E5', 'F♯5', 'E5', 'E5', 'D5']) {
@@ -246,8 +293,9 @@ describe('Note Nest lesson', () => {
     render(<App />)
     fireEvent.click(screen.getByText('Låtar'))
     fireEvent.click(screen.getByText(/Golden ·/))
-    fireEvent.click(screen.getByText('Utmaning'))
-    fireEvent.click(screen.getByText('Starta utmaning'))
+    choose('Spelsätt', 'challenge')
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '1' } })
+    fireEvent.click(screen.getByText('Starta poängjakt'))
     for (let i = 0; i < 3; i++) act(() => vi.advanceTimersByTime(1000))
     fireEvent.click(screen.getByLabelText('Spela G4'))
     fireEvent.click(screen.getByLabelText('Spela A4'))

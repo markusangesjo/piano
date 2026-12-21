@@ -42,7 +42,7 @@ function getKeys(steps: readonly Step[]) {
   }
 }
 
-export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, thumbs, graceMs, matched }: {
+export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, thumbs, graceMs, extraMs, matched }: {
   steps: readonly Step[]
   index: number
   language: Language
@@ -50,6 +50,7 @@ export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, 
   playing: boolean
   speed: number
   graceMs: number
+  extraMs: number
   matched: number[]
   hit?: boolean
   thumbs: boolean
@@ -72,7 +73,7 @@ export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, 
       const after = (steps[index + 1].time - current.time) / TICK_MS
       const animation = node.animate([
         { transform: offset(-before) },
-        { transform: offset(0), offset: (graceMs - 800) / graceMs, easing: 'ease-out' },
+        { transform: offset(0), offset: (graceMs - extraMs) / graceMs, easing: 'ease-out' },
         { transform: offset(after) },
       ], { duration: graceMs, fill: 'forwards' })
       return () => animation.cancel()
@@ -87,7 +88,7 @@ export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, 
       { transform: offset(playing ? distance : 0) },
     ], { duration: playing ? interval / speed : Math.min(interval / speed, 1250), fill: 'forwards' })
     return () => animation.cancel()
-  }, [steps, index, current, speed, playing, graceMs])
+  }, [steps, index, current, speed, playing, graceMs, extraMs])
   const { keys, whiteCount } = useMemo(() => getKeys(steps), [steps])
   const copy = ROLL_COPY[language]
   const middleC = COPY[language].middleC

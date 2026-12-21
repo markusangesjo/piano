@@ -1,4 +1,4 @@
-import { GOLDEN, type GoldenStep } from './golden'
+import { GOLDEN, TICK_MS, type GoldenStep } from './golden'
 
 // Emmy Köhler's melody in G major. Each row starts with its pickup.
 // Times are in eighth notes, with one eighth rest after each eight-note phrase.
@@ -21,6 +21,16 @@ export const rollSongs = {
     title: 'Golden', artist: 'HUNTR/X', phrases: GOLDEN,
     source: 'https://www.youtube.com/watch?v=o46zRIL4SRI',
     progression: ['C', 'G', 'D', 'Em'],
+    beatUnit: TICK_MS,
+    // Simplified accompaniment in the tutorial's time grid. Each row starts
+    // at a section boundary so individual sections are playable on their own.
+    accompaniment: [
+      [[0, 'C'], [12, 'G'], [24, 'D'], [36, 'Em'], [48, 'C'], [60, 'G'], [72, 'D'], [84, 'Em']],
+      [[92, 'C'], [108, 'G'], [120, 'D'], [131, 'Em'], [144, 'C'], [156, 'G'], [168, 'D'], [179, 'Em']],
+      [[192, 'C'], [204, 'G'], [213, 'D'], [225, 'Em'], [240, 'C'], [252, 'G'], [261, 'D']],
+      [[279, 'C'], [291, 'G'], [300, 'D'], [311, 'Em'], [324, 'C'], [336, 'G'], [348, 'D'], [359, 'Em'], [375, 'D']],
+      [[384, 'C'], [396, 'D'], [405, 'G'], [416, 'Em'], [432, 'C'], [444, 'D'], [453, 'G'], [459, 'D'], [464, 'G']],
+    ],
   },
   juleljus: {
     title: 'Nu tändas tusen juleljus', artist: 'Emmy Köhler',
@@ -32,6 +42,13 @@ export const rollSongs = {
       line(49, [64, 66, 66, 69, 69, 67]),
     ],
     progression: ['G', 'C', 'D', 'G'],
+    beatUnit: eighth,
+    accompaniment: [
+      [[0, 'G'], [6, 'D'], [10, 'C'], [14, 'G']],
+      [[17, 'C'], [22, 'D']],
+      [[32, 'G'], [38, 'C'], [42, 'G'], [46, 'Em']],
+      [[49, 'D'], [58, 'G']],
+    ],
   },
 } as const
 

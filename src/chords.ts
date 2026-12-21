@@ -1,4 +1,5 @@
 import { TICK_MS, type GoldenStep } from './golden'
+import { rollSongs, type RollSongId } from './rollSongs'
 
 const shapes = [
   { name: 'C', bass: 48, right: [60, 64, 67], bassFinger: 5 },
@@ -27,6 +28,21 @@ export function notesFor(step: GoldenStep) {
   return step.chord?.notes ?? [{
     midi: step.left ?? step.right!, hand: step.left !== undefined ? 'left' as const : 'right' as const, finger: step.finger,
   }]
+}
+
+export function chordPart(songId: RollSongId, hand: 'left' | 'right' | 'both', part: number) {
+  const song = rollSongs[songId]
+  if (part === -1) return chordExercise(hand, song.progression)
+  const changes = part ? song.accompaniment[part - 1] : song.accompaniment.flat()
+  const melody = song.phrases.flat()
+  const last = melody[melody.length - 1]
+  const end = part && part < song.phrases.length ? song.phrases[part][0].time : last.time + last.duration
+  const steps = chordExercise(hand, changes.map(([, chord]) => chord))
+  return steps.map((step, i) => {
+    const time = changes[i][0] * song.beatUnit
+    const next = changes[i + 1]
+    return { ...step, time, duration: (next ? next[0] * song.beatUnit : end) - time }
+  })
 }
 
 // Measure only the target fundamentals and their neighbours. A Hann window
