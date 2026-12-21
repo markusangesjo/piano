@@ -98,24 +98,17 @@ export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, 
 
   return (
     <div className="song-roll" data-hit={hit}>
-      <div className="song-roll__cue" role="status" aria-atomic="true">
-        <strong>{chord ? chord.name : copy.now}</strong>
-        {chord ? chord.notes.map(({ midi, hand }) => (
+      {chord ? <div className="song-roll__cue" role="status" aria-atomic="true">
+        <strong>{chord.name}</strong>
+        {chord.notes.map(({ midi, hand }) => (
           <span key={midi} className="song-roll__hand" data-hand={hand}>
             <b>{pitchName(midi)} {matched.includes(midi) && '✓'}</b>
           </span>
-        )) : hands.map(hand => {
-          const midi = current?.[hand]
-          return (
-            <span className="song-roll__hand" data-hand={hand} key={hand} hidden={midi === undefined}>
-              {copy[hand]}
-              {midi !== undefined && <b>{pitchName(midi)}</b>}
-              {midi !== undefined && <span>{current.finger} · {COPY[language].golden.fingers[current.finger - 1]}</span>}
-              {midi !== undefined && (current.hold ?? current.duration >= 3 * TICK_MS - 1) && <em>{labels.hold}</em>}
-            </span>
-          )
-        })}
-      </div>
+        ))}
+      </div> : <div className="song-roll__announcement" role="status" aria-atomic="true">
+        {copy.now} {copy[activeNotes[0].hand]} {pitchName(activeNotes[0].midi)} · {current.finger} · {labels.fingers[current.finger - 1]}
+        {(current.hold ?? current.duration >= 3 * TICK_MS - 1) && ` · ${labels.hold}`}
+      </div>}
       <div className="song-roll__instrument" data-dense={whiteCount > 11} style={{ '--white-count': whiteCount } as CSSProperties}>
         <div className="song-roll__track" aria-hidden="true">
           <div className="song-roll__belt" ref={belt}>

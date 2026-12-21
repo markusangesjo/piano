@@ -36,8 +36,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.song-roll__played {
-  font-size: 11px;
+.song-roll__announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .song-roll__instrument {
@@ -72,7 +77,6 @@
 }
 .song-roll__row { position: absolute; inset-inline: 0; }
 .song-roll[data-hit="true"] .song-roll__track { border-color: var(--left-filled); }
-.song-roll__hand em { font-size: .8em; font-style: normal; color: var(--ink-muted); }
 .song-roll__tile {
   position: absolute;
   bottom: 2px;
@@ -318,8 +322,7 @@ main:has(.expanded) > :is(header, nav, footer), .golden.expanded > p { display: 
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--surface);
 }
-.expanded > .golden-heading { position: absolute; right: max(8px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top)); z-index: 3; }
-.expanded .golden-heading :is(h1, select, .language-toggle), .expanded .golden-card > .golden-heading { display: none; }
+.expanded .golden-card > .golden-heading { display: none; }
 .expanded .golden-card {
   display: flex;
   flex-direction: column;
@@ -332,7 +335,7 @@ main:has(.expanded) > :is(header, nav, footer), .golden.expanded > p { display: 
 }
 .expanded .song-roll, .expanded .song-roll__instrument { display: flex; flex-direction: column; flex: 1; width: 100%; min-height: 0; border-radius: 0; }
 .expanded .song-roll__cue { flex: none; min-height: 56px; justify-content: center; align-items: center; margin: 0; }
-.expanded progress { position: absolute; top: 0; height: 4px; margin: 0; }
+.expanded progress { flex: none; height: 4px; margin: 0; }
 .expanded .song-roll__track { flex: 1;  min-height: 0; }
 .expanded .song-roll__keys { height: 30%; }
 .expanded .golden-feedback { margin: 5px auto; font-size: 14px; }
@@ -345,10 +348,8 @@ main:has(.expanded) > :is(header, nav, footer), .golden.expanded > p { display: 
   .expanded .song-roll__tile small { font-size: 17px; }
 }
 @media (max-width: 839px) {
-  .expanded .song-roll__cue { padding-right: 115px; padding-left: 4px; }
-  .expanded .song-roll__cue strong { display: none; }
+  .expanded .song-roll__cue { min-height: 36px; }
   .expanded .song-roll__hand { flex-wrap: wrap; }
-  .expanded .golden-tools button { font-size: 12px; padding-inline: 5px; }
 }
 @media (max-height: 510px) and (orientation: landscape) {
   .expanded .golden-feedback { font-size: 12px; margin: 1px auto; }
@@ -405,11 +406,10 @@ main:has(.expanded) > :is(header, nav, footer), .golden.expanded > p { display: 
 .golden .practice-actions button:disabled { pointer-events: none; }
 @media (min-width: 840px) {
   .golden:not(.expanded) .song-roll__track { height: clamp(122px, 18vh, 185px); }
-  .expanded .song-roll__cue { padding-right: 120px; }
   .expanded .song-roll__tile { line-height: 1; }
 }
 @media (max-width: 999px) {
-  .expanded .golden-tools .thumb-toggle { display: none; }
+  .expanded .practice-actions button { padding-inline: 8px; font-size: 13px; }
   .expanded .song-roll__cue { font-size: 15px; }
 }
 @media (max-width: 760px) {

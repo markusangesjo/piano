@@ -205,21 +205,23 @@ export function RollLesson({ language, songId }: { language: Language; songId: R
     error: copy.microphoneError, completed: labels.complete,
   }[mic.status]
   const live = hit === undefined ? score : scoreNote(score, hit)
+  const thumbButton = <button className="secondary thumb-toggle" aria-pressed={thumbs} onClick={() => setThumbs(!thumbs)}>{labels.thumbs}</button>
+  const screenButton = <button className="secondary" onClick={toggleScreen}>{expanded ? labels.shrink : labels.expand}</button>
 
   return <section ref={panel} className={expanded ? 'page golden expanded' : 'page golden'}>
-    <div className="golden-heading">
+    {!expanded && <div className="golden-heading">
       <h1>{song.title} <small>{song.artist}</small></h1>
       <div className="golden-tools">
-      <button className="secondary thumb-toggle" aria-pressed={thumbs} onClick={() => setThumbs(!thumbs)}>{labels.thumbs}</button>
+      {thumbButton}
       {!chords && <select disabled={busy} aria-label={labels.section} value={part} onChange={event => {
         restart()
         setPart(Number(event.target.value))
       }}>
         {labels.parts.map((name, i) => <option key={i} value={i}>{name}</option>)}
       </select>}
-      <button className="secondary" onClick={toggleScreen}>{expanded ? labels.shrink : labels.expand}</button>
+      {screenButton}
       </div>
-    </div>
+    </div>}
     <div className="quiz-card golden-card" data-chords={chords}>
       <div className="golden-heading">
         <div className="language-toggle">
@@ -294,6 +296,8 @@ export function RollLesson({ language, songId }: { language: Language; songId: R
           finishAttempt(judged.current === undefined ? score : live)
         }}>{labels.finish}</button>}
         {(!challenge || complete) && <button className="secondary" onClick={restart}>{challenge ? labels.replay : labels.restart}</button>}
+        {expanded && !complete && thumbButton}
+        {expanded && screenButton}
       </div>
     </div>
     <p>{chords ? labels.chordGuide : labels.lengths} {labels.guide} <a href={song.source} target="_blank" rel="noreferrer">{labels.source}</a></p>
