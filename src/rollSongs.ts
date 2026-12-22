@@ -1,3 +1,5 @@
+import { beginnerSongs } from './songs'
+import type { Language } from './types'
 import { GOLDEN, TICK_MS, type GoldenStep } from './golden'
 
 // Emmy Köhler's melody in G major. Each row starts with its pickup.
@@ -50,7 +52,16 @@ export const rollSongs = {
       [[49, 'D'], [58, 'G']],
     ],
   },
+  ...beginnerSongs,
 } as const
 
 export type RollSongId = keyof typeof rollSongs
 export const rollSongIds = Object.keys(rollSongs) as RollSongId[]
+
+export function songTitle(id: RollSongId, language: Language) {
+  if (language === 'en') {
+    if (id === 'twinkle') return 'Twinkle Twinkle Little Star'
+    if (id === 'spain') return 'Spain Is a Country Where You Dance Tango'
+  }
+  return rollSongs[id].title
+}

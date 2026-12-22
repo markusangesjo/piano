@@ -2,6 +2,9 @@ import { TICK_MS, type GoldenStep } from './golden'
 import { rollSongs, type RollSongId } from './rollSongs'
 
 const shapes = [
+  { name: 'F', bass: 53, right: [65, 69, 72], bassFinger: 2 },
+  { name: 'Am', bass: 57, right: [69, 72, 76], bassFinger: 1 },
+  { name: 'E', bass: 52, right: [64, 68, 71], bassFinger: 4 },
   { name: 'C', bass: 48, right: [60, 64, 67], bassFinger: 5 },
   { name: 'G', bass: 55, right: [67, 71, 74], bassFinger: 1 },
   { name: 'D', bass: 50, right: [62, 66, 69], bassFinger: 4 },
@@ -18,7 +21,7 @@ export function chordExercise(hand: 'left' | 'right' | 'both', progression: read
     return {
       time: index * 8 * TICK_MS, duration: 7 * TICK_MS,
       left: hand === 'right' ? undefined : bass, right: hand === 'left' ? undefined : right[0],
-      thumbs: { left: 55, right: right[0] }, finger: notes[0].finger,
+      thumbs: { left: name === 'Am' || name === 'E' ? 57 : 55, right: right[0] }, finger: notes[0].finger,
       chord: { name, notes },
     }
   })

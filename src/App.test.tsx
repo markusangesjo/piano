@@ -565,36 +565,23 @@ describe('Note Nest lesson', () => {
     expect(screen.getAllByText('Den här webbläsaren saknar mikrofonstöd för notigenkänning.')).toHaveLength(2)
   })
 
-  it('offers a Twinkle Twinkle song mode with the melody notes in order', async () => {
-    const user = userEvent.setup()
+  it.each([
+    ['Blinka lilla stjärna', 'C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4 G4 G4 F4 F4 E4 E4 D4 G4 G4 F4 F4 E4 E4 D4 C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4'],
+    ['Spanien är ett land', 'G4 G4 A4 G4 F4 E4 E4 D4 C4 D4 C4'],
+    ['Für Elise', 'E4 D♯4 E4 D♯4 E4 B3 D4 C4 A3 C3 E3 A3 B3 E3 G♯3 B3 C4 E3 E4 D♯4 E4 D♯4 E4 B3 D4 C4 A3 C3 E3 A3 B3 E3 C4 B3 A3'],
+  ])('plays %s in the shared lesson and offers chords and challenges', (name, melody) => {
     render(<App />)
-
-    await user.click(screen.getByRole('button', { name: 'Låtar' }))
-    await user.click(screen.getByRole('button', { name: 'Blinka lilla stjärna' }))
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Spela Blinka lilla stjärna' })).toBeInTheDocument()
-    expect(screen.getByText('BLINKA LILLA STJÄRNA · NOT 1 AV 42')).toBeInTheDocument()
-    expect(screen.getByText('Spela nästa ton: C4')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Starta mikrofon' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Spela Blinka lilla stjärna').querySelectorAll('.song-sequence .current')).toHaveLength(1)
-  })
-
-  it('offers the requested Spanien song and the opening of Für Elise', async () => {
-    const user = userEvent.setup()
-    render(<App />)
-
-    await user.click(screen.getByRole('button', { name: 'Låtar' }))
-    await user.click(screen.getByRole('button', { name: 'Spanien är ett land där man dansar tango' }))
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Spela Spanien är ett land där man dansar tango' })).toBeInTheDocument()
-    expect(screen.getByText('SPANIEN ÄR ETT LAND DÄR MAN DANSAR TANGO · NOT 1 AV 11')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Låtar' }))
-    await user.click(screen.getByRole('button', { name: 'Für Elise (första delen)' }))
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Spela Für Elise (första delen)' })).toBeInTheDocument()
-    expect(screen.getByText('FÜR ELISE (FÖRSTA DELEN) · NOT 1 AV 9')).toBeInTheDocument()
-    expect(screen.getByText('Spela nästa ton: E4')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(new RegExp(name)))
+    const notes = melody.split(' ')
+    expect(screen.getByText('1 / ' + notes.length)).toBeInTheDocument()
+    for (const note of notes) fireEvent.click(screen.getByLabelText(new RegExp('^Spela ' + note)))
+    expect(screen.getByText(/Snyggt spelat/)).toBeInTheDocument()
+    choose('Välj del', '1')
+    choose('Öva med', 'left')
+    choose('Spela', 'chords')
+    choose('Spelsätt', 'challenge')
+    expect(screen.getByText('Starta poängjakt')).toBeInTheDocument()
   })
 
   it('shows a helpful message when microphone permission is denied', async () => {
@@ -693,49 +680,20 @@ describe('Note Nest lesson', () => {
     expect(screen.queryByRole('button', { name: 'Stoppa mikrofon' })).not.toBeInTheDocument()
   }, 10000)
 
-  it('plays the whole Für Elise song, including the low B3 and A3 notes', async () => {
-    vi.useFakeTimers()
-
-    let currentFrequency = 329.63
-    const { runFrames } = stubMicrophone({ frequency: () => currentFrequency, driveFrames: true })
-    Object.defineProperty(navigator, 'permissions', {
-      configurable: true,
-      value: { query: vi.fn().mockResolvedValue({ state: 'denied' }) },
-    })
-
+  it('hears the original Für Elise opening including the low B3 and A3', async () => {
+    let hz = 329.63
+    const mic = stubMicrophone({ frequency: () => hz, driveFrames: true })
     render(<App />)
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Låtar' }))
-      await Promise.resolve()
-    })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Für Elise (första delen)' }))
-      await Promise.resolve()
-    })
-
-    const chips = [...screen.getByLabelText('Spela Für Elise (första delen)').querySelectorAll('.song-sequence span')]
-    expect(chips.map((chip) => chip.textContent)).toEqual(['E', 'D#', 'E', 'D#', 'E', 'B', 'D', 'C', 'A'])
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Starta mikrofon' }))
-      await Promise.resolve()
-    })
-
-    const frequencies = [329.63, 311.13, 329.63, 311.13, 329.63, 246.94, 293.66, 261.63, 220]
-    const nextTargets = ['D#4', 'E4', 'D#4', 'E4', 'B3', 'D4', 'C4', 'A3']
-
-    for (let i = 0; i < frequencies.length; i += 1) {
-      currentFrequency = frequencies[i]
-      await act(async () => {
-        runFrames(3)
-        await vi.advanceTimersByTimeAsync(700)
-        runFrames(1)
-      })
-      if (i < nextTargets.length) {
-        expect(screen.getByText(`Spela nästa ton: ${nextTargets[i]}`)).toBeInTheDocument()
-      }
+    fireEvent.click(screen.getByText('Låtar'))
+    fireEvent.click(screen.getByText(/Für Elise/))
+    choose('Välj del', '1')
+    choose('Svårighetsgrad', 'normal')
+    fireEvent.click(screen.getByText('Starta mikrofon'))
+    await screen.findByText('Jag lyssnar och väntar på rätt ton.')
+    for (const frequency of [329.63, 311.13, 329.63, 311.13, 329.63, 246.94, 293.66, 261.63, 220]) {
+      hz = frequency
+      act(() => mic.runFrames(5))
     }
-
-    expect(screen.getByText('🎉 Du spelade hela Für Elise (första delen)!')).toBeInTheDocument()
-  }, 10000)
+    expect(screen.getByText(/Snyggt spelat/)).toBeInTheDocument()
+  })
 })

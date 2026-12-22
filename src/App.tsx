@@ -3,11 +3,10 @@ import { usePianoKeys } from './usePianoKeys'
 import { Icon } from './components/Icon'
 import { Piano } from './components/Piano'
 import { RollLesson } from './components/RollLesson'
-import { rollSongIds, rollSongs, type RollSongId } from './rollSongs'
+import { rollSongIds, rollSongs, songTitle, type RollSongId } from './rollSongs'
 import { Staff } from './components/Staff'
 import { COPY } from './copy'
 import { PITCHES, PITCH_INFO, PITCH_TO_MIDI, PRACTICE_SEQUENCE, isWhiteKey, pianoKeyLabel, pitchLabel, type PianoKey, type Pitch } from './pitch'
-import { SONGS, type SongId } from './songs'
 import type { Language, Tab } from './types'
 import { useMicrophone } from './useMicrophone'
 
@@ -39,16 +38,13 @@ function App() {
   const [quizPitch, setQuizPitch] = useState<Pitch>('E4')
   const [answer, setAnswer] = useState<PianoKey | null>(null)
   const [streak, setStreak] = useState(0)
-  const [selectedSongId, setSelectedSongId] = useState<SongId | RollSongId | null>(null)
-  const rollId = rollSongIds.find(id => id === selectedSongId)
+  const [selectedSongId, setSelectedSongId] = useState<RollSongId | null>(null)
   const [practiceIndex, setPracticeIndex] = useState(0)
   const [practiceComplete, setPracticeComplete] = useState(false)
 
   const songMode = tab === 'song'
-  const selectedSong = selectedSongId ? SONGS.find((song) => song.id === selectedSongId) ?? null : null
-  const activeSequence = songMode && selectedSong ? selectedSong.sequence : PRACTICE_SEQUENCE
-  const currentPracticePitch = activeSequence[practiceIndex] ?? activeSequence[activeSequence.length - 1]
-  const upcomingPitches = activeSequence.slice(practiceIndex + 1, practiceIndex + 1 + UPCOMING_NOTES_SHOWN)
+  const currentPracticePitch = PRACTICE_SEQUENCE[practiceIndex] ?? PRACTICE_SEQUENCE[PRACTICE_SEQUENCE.length - 1]
+  const upcomingPitches = PRACTICE_SEQUENCE.slice(practiceIndex + 1, practiceIndex + 1 + UPCOMING_NOTES_SHOWN)
 
   // Keep <html lang> in sync so screen readers announce the language that is
   // actually on screen (index.html ships with the Swedish default).
@@ -61,7 +57,7 @@ function App() {
   // learner has to play and what happens once that note has been matched.
   const advancePractice = () => {
     const nextIndex = practiceIndex + 1
-    if (nextIndex >= activeSequence.length) {
+    if (nextIndex >= PRACTICE_SEQUENCE.length) {
       setPracticeComplete(true)
       return true
     }
@@ -97,7 +93,7 @@ function App() {
     setTab(nextTab)
   }
 
-  const chooseSong = (songId: SongId | RollSongId) => {
+  const chooseSong = (songId: RollSongId) => {
     stopMicrophone('idle')
     restartPractice()
     setSelectedSongId(songId)
@@ -136,8 +132,7 @@ function App() {
 
 
   useEffect(() => {
-    if (tab !== 'practice' && tab !== 'song' && tab !== 'debug') return
-    if (tab === 'song' && (!selectedSongId || rollId)) return
+    if (tab !== 'practice' && tab !== 'debug') return
 
     let cancelled = false
     const startIfPermissionGranted = async () => {
@@ -153,10 +148,10 @@ function App() {
 
     void startIfPermissionGranted()
     return () => { cancelled = true }
-  }, [tab, selectedSongId, rollId, startMicrophone])
+  }, [tab, startMicrophone])
 
   useEffect(() => {
-    if ((tab !== 'practice' && tab !== 'song' && tab !== 'debug') && (micStatus === 'listening' || micStatus === 'requesting')) {
+    if ((tab !== 'practice' && tab !== 'debug') && (micStatus === 'listening' || micStatus === 'requesting')) {
       stopMicrophone('idle')
     }
   }, [tab, micStatus, stopMicrophone])
@@ -195,13 +190,12 @@ function App() {
                 ? copy.detectedWrong
                 : copy.detectedNone
 
-  const songTitleText = selectedSong ? selectedSong.title[language] : ''
-  const practiceTitle = songMode ? copy.songTitle(songTitleText) : copy.microphoneTitle
-  const practiceLead = songMode ? copy.songLead : copy.practiceLead
-  const practiceIntro = songMode ? copy.songIntro : copy.microphoneIntro
-  const practiceTarget = songMode ? copy.songTarget(currentPracticePitch) : copy.target(currentPracticePitch)
-  const practiceCompleteMessage = songMode ? copy.songCompleted(songTitleText) : copy.completed
-  const restartLabel = songMode ? copy.restartSong : copy.restartPractice
+  const practiceTitle = copy.microphoneTitle
+  const practiceLead = copy.practiceLead
+  const practiceIntro = copy.microphoneIntro
+  const practiceTarget = copy.target(currentPracticePitch)
+  const practiceCompleteMessage = copy.completed
+  const restartLabel = copy.restartPractice
 
   return <main>
     <header className="topbar">
@@ -249,18 +243,16 @@ function App() {
           <button className="primary" type="button" onClick={micStatus === 'listening' ? () => stopMicrophone('idle') : () => startMicrophone(true)}>{micStatus === 'listening' ? copy.microphoneStop : copy.microphoneButton}</button>
         </div>
       </div>
-    </section> : songMode && rollId ? <RollLesson key={rollId} songId={rollId} language={language} /> : <section className="page quiz-page">
-      {songMode && !selectedSong ? <>
+    </section> : songMode && selectedSongId ? <RollLesson key={selectedSongId} songId={selectedSongId} language={language} /> : <section className="page quiz-page">
+      {songMode ? <>
         <div className="intro"><p className="eyebrow">{copy.song}</p><h1>{copy.chooseSong}</h1></div>
         <div className="song-picker">
-          {rollSongIds.map(id => <button key={id} type="button" className="song-option" onClick={() => chooseSong(id)}>{rollSongs[id].title} · {rollSongs[id].artist}</button>)}
-          {SONGS.map((song) => <button key={song.id} type="button" className="song-option" onClick={() => chooseSong(song.id)}>{song.title[language]}</button>)}
+          {rollSongIds.map(id => <button key={id} type="button" className="song-option" onClick={() => chooseSong(id)}>{songTitle(id, language)}{rollSongs[id].artist && ' · ' + rollSongs[id].artist}</button>)}
         </div>
       </> : <>
-        <div className="intro"><p className="eyebrow">{songMode ? copy.songLesson(songTitleText, practiceComplete ? activeSequence.length : practiceIndex + 1, activeSequence.length) : copy.practiceLesson(practiceComplete ? activeSequence.length : practiceIndex + 1, activeSequence.length)}</p><h1>{practiceTitle}</h1><p className="lede">{practiceLead}</p></div>
+        <div className="intro"><p className="eyebrow">{copy.practiceLesson(practiceComplete ? PRACTICE_SEQUENCE.length : practiceIndex + 1, PRACTICE_SEQUENCE.length)}</p><h1>{practiceTitle}</h1><p className="lede">{practiceLead}</p></div>
         <div className="quiz-card practice-card">
-          <div className="card-copy"><span className="step"><Icon name={songMode ? 'note' : 'mic'} /></span><div><h2>{practiceTitle}</h2><p>{practiceIntro}</p></div></div>
-          {songMode && selectedSong && <div className="song-sequence" aria-label={copy.songTitle(songTitleText)}>{selectedSong.sequence.map((note, index) => <span key={`${note}-${index}`} className={index === practiceIndex ? 'current' : index < practiceIndex ? 'played' : ''}>{note.replace(/\d+$/, '')}</span>)}</div>}
+          <div className="card-copy"><span className="step"><Icon name="mic" /></span><div><h2>{practiceTitle}</h2><p>{practiceIntro}</p></div></div>
           {!practiceComplete && <><Staff pitch={currentPracticePitch} copy={copy} upcoming={upcomingPitches} /><div className="practice-target"><strong>{practiceTarget}</strong><span>{microphoneMessage}</span></div></>}
           {practiceComplete && <div className="practice-complete" role="status">{practiceCompleteMessage}</div>}
           <div className={`feedback practice-feedback ${heardCorrect === true ? 'correct' : heardCorrect === false ? 'oops' : ''}`} role="status">

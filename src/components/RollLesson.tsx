@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { playTone, resetAudioState } from '../audio'
 import { COPY } from '../copy'
 import { rewindIndex, type GoldenStep } from '../golden'
-import { rollSongs, type RollSongId } from '../rollSongs'
+import { songTitle, rollSongs, type RollSongId } from '../rollSongs'
 import { midiToNoteLabel } from '../pitchDetector'
 import type { Language } from '../types'
 import { useMicrophone } from '../useMicrophone'
@@ -246,7 +246,7 @@ export function RollLesson({ language, songId }: { language: Language; songId: R
 
   return <section ref={panel} className={expanded ? 'page golden expanded' : 'page golden'}>
     {!expanded && <div className="golden-heading">
-      <h1>{song.title} <small>{song.artist}</small></h1>
+      <h1>{songTitle(songId, language)} {song.artist && <small>{song.artist}</small>}</h1>
       <div className="golden-tools">
       {thumbButton}
       <select disabled={busy} aria-label={labels.section} value={chords && shortExercise ? -1 : part} onChange={event => {
@@ -344,6 +344,6 @@ export function RollLesson({ language, songId }: { language: Language; songId: R
         {expanded && screenButton}
       </div>
     </div>
-    <p>{chords ? labels.chordGuide : labels.lengths} {labels.guide} <a href={song.source} target="_blank" rel="noreferrer">{labels.source}</a></p>
+    <p>{chords ? labels.chordGuide : labels.lengths} {labels.guide} {song.source && <a href={song.source} target="_blank" rel="noreferrer">{labels.source}</a>}</p>
   </section>
 }
