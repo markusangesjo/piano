@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { playTone } from './audio'
+import { usePianoKeys } from './usePianoKeys'
 import { Icon } from './components/Icon'
 import { Piano } from './components/Piano'
 import { RollLesson } from './components/RollLesson'
@@ -35,6 +35,7 @@ function App() {
   const [tab, setTab] = useState<Tab>('learn')
   const [pitch, setPitch] = useState<Pitch>('C4')
   const [selectedKey, setSelectedKey] = useState<PianoKey>('C4')
+  const bindLetter = usePianoKeys((p: Pitch) => { setPitch(p); setSelectedKey(p) })
   const [quizPitch, setQuizPitch] = useState<Pitch>('E4')
   const [answer, setAnswer] = useState<PianoKey | null>(null)
   const [streak, setStreak] = useState(0)
@@ -115,7 +116,6 @@ function App() {
     }
     if (choice === quizPitch) {
       setStreak((s) => s + 1)
-      void playTone(choice)
       nextQuestion()
     } else {
       setStreak(0)
@@ -213,7 +213,7 @@ function App() {
     <nav className="tabs" aria-label={copy.sections}><button className={tab === 'learn' ? 'selected' : ''} aria-current={tab === 'learn' ? 'true' : undefined} onClick={() => setTab('learn')}>{copy.learn}</button><button className={tab === 'quiz' ? 'selected' : ''} aria-current={tab === 'quiz' ? 'true' : undefined} onClick={() => setTab('quiz')}>{copy.quiz} <span><Icon name="sparkle" /></span></button><button className={tab === 'practice' ? 'selected' : ''} aria-current={tab === 'practice' ? 'true' : undefined} onClick={() => openPracticeMode('practice')}>{copy.practice}</button><button className={tab === 'song' ? 'selected' : ''} aria-current={tab === 'song' ? 'true' : undefined} onClick={() => openPracticeMode('song')}>{copy.song}</button><button className={tab === 'debug' ? 'selected' : ''} aria-current={tab === 'debug' ? 'true' : undefined} onClick={() => openPracticeMode('debug')}>{copy.debug} <span><Icon name="bug" /></span></button></nav>
     {tab === 'learn' ? <section className="page">
       <div className="intro"><p className="eyebrow">{copy.lesson}</p><h1>{copy.meet}<em>{copy.note}</em></h1><p className="lede">{copy.lessonIntro}</p></div>
-      <div className="lesson-card"><div className="card-copy"><span className="step">1</span><div><h2>{copy.every}</h2><p>{copy.seven}<strong>C4, D4, E4, F4, G4, A4, B4, C5.</strong> {copy.repeat}</p></div></div><div className="letter-row" aria-label={copy.names}>{PITCHES.map((p) => <button key={p} className={pitch === p ? 'letter active' : 'letter'} style={{ '--note-color': PITCH_INFO[p].color } as React.CSSProperties} onClick={() => { setPitch(p); setSelectedKey(p); void playTone(p) }} aria-label={copy.choose(p)}><span>{pitchLabel(p)}</span><small>{p === 'C4' ? (language === 'sv' ? 'mitt-C' : 'middle C') : `${PITCH_INFO[p].letter}${PITCH_INFO[p].octave}`}</small></button>)}</div></div>
+      <div className="lesson-card"><div className="card-copy"><span className="step">1</span><div><h2>{copy.every}</h2><p>{copy.seven}<strong>C4, D4, E4, F4, G4, A4, B4, C5.</strong> {copy.repeat}</p></div></div><div className="letter-row" aria-label={copy.names}>{PITCHES.map((p) => <button key={p} className={pitch === p ? 'letter active' : 'letter'} style={{ '--note-color': PITCH_INFO[p].color } as React.CSSProperties} {...bindLetter(p)} aria-label={copy.choose(p)}><span>{pitchLabel(p)}</span><small>{p === 'C4' ? (language === 'sv' ? 'mitt-C' : 'middle C') : `${PITCH_INFO[p].letter}${PITCH_INFO[p].octave}`}</small></button>)}</div></div>
       <div className="lesson-card staff-card"><div className="card-copy"><span className="step">2</span><div><h2>{copy.spot}</h2><p>{copy.map}</p></div></div><Staff pitch={pitch} copy={copy} /><div className="note-caption" style={{ '--note-color': PITCH_INFO[pitch].color } as React.CSSProperties}><span className="caption-dot" />{copy.thisNote(pitch)}</div></div>
       <div className="lesson-card keyboard-card"><div className="card-copy"><span className="step">3</span><div><h2>{copy.play}</h2><p>{copy.tap}</p></div></div><Piano active={selectedKey} onPick={(key) => { setSelectedKey(key); if (isWhiteKey(key)) setPitch(key) }} copy={copy} /></div>
       <button className="primary" onClick={() => setTab('quiz')}>{copy.ready} <span><Icon name="arrow" /></span></button>
@@ -274,7 +274,9 @@ function App() {
         </div>
       </>}
     </section>}
-    <footer>{copy.footer} <span>·</span> <span>{copy.version(`v${APP_VERSION}`)}</span></footer>
+    <footer>{copy.footer} <span>·</span> <span>{copy.version(`v${APP_VERSION}`)}</span>
+      <a href={`${import.meta.env.BASE_URL}piano/credits.txt`} target="_blank" rel="noreferrer">Salamander Grand Piano · Alexander Holm · CC BY 3.0</a>
+    </footer>
   </main>
 }
 

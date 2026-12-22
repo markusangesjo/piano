@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => {
           // The app self-hosts its fonts (see the @font-face rules in
           // src/styles.css), so woff2 files belong in the precache too — that is
           // what makes the very first offline launch render with the real fonts.
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest,mp3}', 'piano/credits.txt'],
           navigateFallback: `${basePath}index.html`,
         },
         devOptions: {

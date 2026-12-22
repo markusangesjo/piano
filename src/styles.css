@@ -36,3 +36,10 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--brand);outline-offs
 @media(max-width:560px){main{padding:0 15px}.topbar{height:68px;gap:6px}.brand{font-size:18px}.brand-mark{width:29px;height:29px;font-size:19px}.progress{transform:scale(.8)}.streak{display:none}.language-toggle button{padding:7px 7px}.page{padding-top:31px}.intro h1{font-size:31px}.lede{font-size:14px}.lesson-card,.quiz-card{padding:20px 16px;border-radius:var(--radius-lg)}.letter-row{gap:8px;grid-template-columns:repeat(4,1fr)}.letter{padding:9px 4px 8px}.letter span{font-size:20px}.card-copy h2{font-size:17px}.staff{min-height:125px}.piano{height:100px}.black-key{height:64%;width:12%}.black-key span{font-size:8px}.quiz-card{padding:20px 13px}.tabs{gap:20px}.tabs button{font-size:13px}.practice-actions{flex-direction:column}.practice-actions .primary,.practice-actions .secondary{width:100%}.song-option{padding:15px 16px}.song-sequence{margin:16px 0 14px}}
 /* Motion is decoration here, never information: drop it when the OS asks. */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+.piano button, .song-roll__keys button, .letter-row button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+footer a { display: block; margin-top: 6px; color: var(--ink-muted); }

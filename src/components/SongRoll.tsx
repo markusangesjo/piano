@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { TICK_MS, type GoldenStep as Step } from '../golden'
 import { notesFor } from '../chords'
+import { usePianoKeys } from '../usePianoKeys'
 import { COPY } from '../copy'
 import type { Language } from '../types'
 import './SongRoll.css'
@@ -42,11 +43,12 @@ function getKeys(steps: readonly Step[]) {
   }
 }
 
-export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, thumbs, graceMs, extraMs, matched }: {
+export function SongRoll({ steps, index, language, onPlay, audible, playing, speed, hit, thumbs, graceMs, extraMs, matched }: {
   steps: readonly Step[]
   index: number
   language: Language
   onPlay: (midi: number) => void
+  audible: boolean
   playing: boolean
   speed: number
   graceMs: number
@@ -56,6 +58,7 @@ export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, 
   thumbs: boolean
 }) {
   const belt = useRef<HTMLDivElement>(null)
+  const bindKey = usePianoKeys(onPlay, audible)
   const previous = useRef({ steps, index, playing, graceMs })
   const current = steps[index]
   const chord = current.chord
@@ -153,12 +156,7 @@ export function SongRoll({ steps, index, language, onPlay, playing, speed, hit, 
                 key={key.midi}
                 style={{ left: key.position }}
                 aria-label={`${copy.play} ${key.label}${key.midi === MIDDLE_C ? `, ${middleC}` : ''}`}
-                onPointerDown={event => {
-                  if (chord && event.button === 0) onPlay(key.midi)
-                }}
-                onClick={event => {
-                  if (!chord || event.detail === 0) onPlay(key.midi)
-                }}
+                {...bindKey(key.midi)}
               >
                 {key.midi === MIDDLE_C && <span className="song-roll__middle" aria-hidden="true" />}
                 {thumb && <i aria-hidden="true" className="thumb-pin" data-hand={thumb}

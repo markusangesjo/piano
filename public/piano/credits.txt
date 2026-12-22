@@ -1,0 +1,10 @@
+Salamander Grand Piano V2 – Yamaha C5
+Recorded by Alexander Holm, licensed under Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+MP3 samples and original credits
+https://tonejs.github.io/audio/salamander/
+https://tonejs.github.io/audio/salamander/README
+
+Note Nest uses a selection of the recordings from C3 through A6. The files
+are unchanged. Playback adjusts pitch, gain, and damper release in real time.

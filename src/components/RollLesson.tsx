@@ -290,10 +290,9 @@ export function RollLesson({ language, songId }: { language: Language; songId: R
         <dl>{[[labels.hits, score.hits], [labels.misses, score.misses], [labels.longest, score.bestStreak], [labels.best, best]].map(([label, value]) =>
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </div> : complete ? <div className="practice-complete" role="status">{playing ? labels.end : chords ? labels.chordsDone : beginner ? labels.beginnerDone : labels.complete}</div> : <>
-        <SongRoll steps={steps} index={index} language={language} matched={matched} playing={playing || running} graceMs={graceMs} extraMs={extraMs} speed={speed} hit={hit} thumbs={thumbs} onPlay={midi => {
+        {/* Keep speaker output out of the microphone's pitch detector. */}
+        <SongRoll steps={steps} index={index} language={language} audible={!listening && !pending} matched={matched} playing={playing || running} graceMs={graceMs} extraMs={extraMs} speed={speed} hit={hit} thumbs={thumbs} onPlay={midi => {
           setPlaying(false)
-          // Avoid counting the speaker output as a second piano attack.
-          if (!listening && !pending) void playTone(midi, chords ? 650 : midi === target ? steps[index].duration / speed : undefined)
           onNote(midi)
         }} />
         <p role="status" className="golden-feedback">
